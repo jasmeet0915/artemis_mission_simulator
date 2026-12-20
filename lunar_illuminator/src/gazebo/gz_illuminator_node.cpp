@@ -14,10 +14,10 @@
 
 #include "lunar_illuminator/gazebo/gz_illuminator_node.hpp"
 
-#include <memory>
 #include <string>
 #include <vector>
 
+#include "lunar_illuminator/gazebo/gz_light.hpp"
 #include "lunar_illuminator/sun_direction.hpp"
 
 namespace lunar_illuminator
@@ -29,13 +29,15 @@ namespace
 {
 constexpr int kWarnThrottleMs = 5000;
 
-std::array<float, 4> toRgba(const std::vector<double> & values)
+gz::msgs::Color toColor(const std::vector<double> & rgba)
 {
-  std::array<float, 4> rgba{{0.0f, 0.0f, 0.0f, 1.0f}};
-  for (size_t i = 0; i < rgba.size() && i < values.size(); ++i) {
-    rgba[i] = static_cast<float>(values[i]);
-  }
-  return rgba;
+  // Alpha defaults to opaque if the parameter gives only RGB.
+  gz::msgs::Color color;
+  color.set_r(rgba.size() > 0 ? static_cast<float>(rgba[0]) : 0.0f);
+  color.set_g(rgba.size() > 1 ? static_cast<float>(rgba[1]) : 0.0f);
+  color.set_b(rgba.size() > 2 ? static_cast<float>(rgba[2]) : 0.0f);
+  color.set_a(rgba.size() > 3 ? static_cast<float>(rgba[3]) : 1.0f);
+  return color;
 }
 }  // namespace
 
@@ -47,8 +49,7 @@ GzIlluminatorNode::GzIlluminatorNode()
   const auto sun_topic = this->declare_parameter<std::string>(
     "sun_topic", "/lunar_sky_tracker/sun");
 
-  light_publisher_ =
-    std::make_unique<GzLightPublisher>(readAppearanceParameters());
+  light_template_ = readLightParameters();
 
   // The mission manager latches site metadata, so match its durability or a
   // late-joining illuminator would never learn the world name.
@@ -75,32 +76,38 @@ GzIlluminatorNode::GzIlluminatorNode()
     site_metadata_topic.c_str());
 }
 
-LightAppearance GzIlluminatorNode::readAppearanceParameters()
+gz::msgs::Light GzIlluminatorNode::readLightParameters()
 {
-  LightAppearance appearance;
-  appearance.name = this->declare_parameter<std::string>("light_name", "sun");
-  appearance.intensity = static_cast<float>(
-    this->declare_parameter<double>("intensity", 1.0));
+  // gz.msgs.Light zeroes every field it is not given, and Gazebo replaces the
+  // light wholesale, so every field the sun needs is set here. The parameter
+  // defaults mirror <light name="sun"> in the world SDFs (intensity 1.0 is
+  // SDFormat's default; leaving it unset would black the sun out).
 
-  appearance.diffuse = toRgba(
+  // gz.msgs.Light stores these as float; ROS parameters are double.
+  const auto float_param = [this](const std::string & name, double fallback) {
+      return static_cast<float>(
+        this->declare_parameter<double>(name, fallback));
+    };
+
+  gz::msgs::Light light;
+  light.set_name(this->declare_parameter<std::string>("light_name", "sun"));
+  light.set_type(gz::msgs::Light::DIRECTIONAL);
+  light.set_intensity(float_param("intensity", 1.0));
+
+  *light.mutable_diffuse() = toColor(
     this->declare_parameter<std::vector<double>>(
       "diffuse", {0.8, 0.8, 0.8, 1.0}));
-  appearance.specular = toRgba(
+  *light.mutable_specular() = toColor(
     this->declare_parameter<std::vector<double>>(
       "specular", {0.2, 0.2, 0.2, 1.0}));
 
-  appearance.attenuation_range = static_cast<float>(
-    this->declare_parameter<double>("attenuation_range", 1000.0));
-  appearance.attenuation_constant = static_cast<float>(
-    this->declare_parameter<double>("attenuation_constant", 0.9));
-  appearance.attenuation_linear = static_cast<float>(
-    this->declare_parameter<double>("attenuation_linear", 0.01));
-  appearance.attenuation_quadratic = static_cast<float>(
-    this->declare_parameter<double>("attenuation_quadratic", 0.001));
-  appearance.cast_shadows =
-    this->declare_parameter<bool>("cast_shadows", true);
+  light.set_range(float_param("attenuation_range", 1000.0));
+  light.set_attenuation_constant(float_param("attenuation_constant", 0.9));
+  light.set_attenuation_linear(float_param("attenuation_linear", 0.01));
+  light.set_attenuation_quadratic(float_param("attenuation_quadratic", 0.001));
+  light.set_cast_shadows(this->declare_parameter<bool>("cast_shadows", true));
 
-  return appearance;
+  return light;
 }
 
 void GzIlluminatorNode::onSiteMetadata(
@@ -119,7 +126,9 @@ void GzIlluminatorNode::onSiteMetadata(
     return;
   }
 
-  if (!light_publisher_->advertise(world_name)) {
+  const std::string topic = lightConfigTopic(world_name);
+  light_publisher_ = gz_node_.Advertise<gz::msgs::Light>(topic);
+  if (!light_publisher_) {
     // Keep the node alive: Gazebo may simply not be up yet.
     RCLCPP_ERROR(
       this->get_logger(),
@@ -129,15 +138,16 @@ void GzIlluminatorNode::onSiteMetadata(
   }
 
   site_id_ = msg.site_id;
+  light_topic_ = topic;
   RCLCPP_INFO(
     this->get_logger(), "Illuminating '%s' via %s.",
-    msg.display_name.c_str(), light_publisher_->topic().c_str());
+    msg.display_name.c_str(), light_topic_.c_str());
 }
 
 void GzIlluminatorNode::onSkyObject(
   const artemis_mission_interfaces::msg::SkyObject & msg)
 {
-  if (light_publisher_->topic().empty()) {
+  if (!light_publisher_) {
     RCLCPP_WARN_THROTTLE(
       this->get_logger(), *this->get_clock(), kWarnThrottleMs,
       "Dropping sun updates until site metadata names the world.");
@@ -150,11 +160,11 @@ void GzIlluminatorNode::onSkyObject(
   const Vector3 direction = lightDirectionEnu(
     Vector3{msg.direction_enu.x, msg.direction_enu.y, msg.direction_enu.z});
 
-  if (!light_publisher_->publish(direction)) {
+  if (!light_publisher_.Publish(withDirection(light_template_, direction))) {
     RCLCPP_WARN_THROTTLE(
       this->get_logger(), *this->get_clock(), kWarnThrottleMs,
       "Failed to publish a light update on %s.",
-      light_publisher_->topic().c_str());
+      light_topic_.c_str());
   }
 }
 

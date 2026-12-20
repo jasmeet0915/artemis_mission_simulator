@@ -22,7 +22,7 @@ target_include_directories(sun_direction PUBLIC
 
 # --- Gazebo-specific layer ---------------------------------------------------
 add_library(gz_illuminator
-  src/gazebo/gz_light_publisher.cpp
+  src/gazebo/gz_light.cpp
   src/gazebo/gz_illuminator_node.cpp)
 target_include_directories(gz_illuminator PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -55,8 +55,8 @@ if(BUILD_TESTING)
   ament_add_gtest(test_sun_direction test/test_sun_direction.cpp)
   target_link_libraries(test_sun_direction sun_direction)
 
-  ament_add_gtest(test_gz_light_publisher test/test_gz_light_publisher.cpp)
-  target_link_libraries(test_gz_light_publisher gz_illuminator)
+  ament_add_gtest(test_gz_light test/test_gz_light.cpp)
+  target_link_libraries(test_gz_light gz_illuminator)
 endif()
 
 ament_package()

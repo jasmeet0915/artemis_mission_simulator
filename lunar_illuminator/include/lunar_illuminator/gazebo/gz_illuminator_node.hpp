@@ -15,12 +15,12 @@
 #ifndef LUNAR_ILLUMINATOR__GAZEBO__GZ_ILLUMINATOR_NODE_HPP_
 #define LUNAR_ILLUMINATOR__GAZEBO__GZ_ILLUMINATOR_NODE_HPP_
 
-#include <memory>
 #include <string>
 
 #include "artemis_mission_interfaces/msg/site_metadata.hpp"
 #include "artemis_mission_interfaces/msg/sky_object.hpp"
-#include "lunar_illuminator/gazebo/gz_light_publisher.hpp"
+#include "gz/msgs/light.pb.h"
+#include "gz/transport/Node.hh"
 #include "rclcpp/rclcpp.hpp"
 
 namespace lunar_illuminator
@@ -42,9 +42,14 @@ private:
   void onSiteMetadata(const artemis_mission_interfaces::msg::SiteMetadata & msg);
   void onSkyObject(const artemis_mission_interfaces::msg::SkyObject & msg);
 
-  LightAppearance readAppearanceParameters();
+  gz::msgs::Light readLightParameters();
 
-  std::unique_ptr<GzLightPublisher> light_publisher_;
+  // Complete light spec; only the direction changes between updates.
+  gz::msgs::Light light_template_;
+  gz::transport::Node gz_node_;
+  // Invalid until site metadata names the world and advertising succeeds.
+  gz::transport::Node::Publisher light_publisher_;
+  std::string light_topic_;
   std::string site_id_;
 
   rclcpp::Subscription<artemis_mission_interfaces::msg::SiteMetadata>::SharedPtr
