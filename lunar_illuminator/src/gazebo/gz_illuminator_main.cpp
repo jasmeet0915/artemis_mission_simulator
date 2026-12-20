@@ -14,14 +14,18 @@
 
 #include <memory>
 
-#include "lunar_illuminator/gazebo/gz_illuminator_node.hpp"
+#include "lunar_illuminator/gazebo/gazebo_illuminator.hpp"
+#include "lunar_illuminator/illuminator_node.hpp"
 #include "rclcpp/rclcpp.hpp"
 
 int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
   rclcpp::spin(
-    std::make_shared<lunar_illuminator::gazebo::GzIlluminatorNode>());
+    std::make_shared<lunar_illuminator::IlluminatorNode>(
+      [](rclcpp::Node & node) {
+        return std::make_unique<lunar_illuminator::gazebo::GazeboIlluminator>(node);
+      }));
   rclcpp::shutdown();
   return 0;
 }

@@ -23,8 +23,8 @@ ament_target_dependencies(illuminator_node rclcpp artemis_mission_interfaces)
 
 # --- Gazebo-specific layer ---------------------------------------------------
 add_library(gz_illuminator
-  src/gazebo/gz_light.cpp
-  src/gazebo/gz_illuminator_node.cpp)
+  src/gazebo/gazebo_illuminator.cpp
+  src/gazebo/gz_light.cpp)
 target_include_directories(gz_illuminator PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
@@ -34,7 +34,7 @@ target_link_libraries(gz_illuminator
 ament_target_dependencies(gz_illuminator rclcpp artemis_mission_interfaces geometry_msgs)
 
 add_executable(gz_illuminator_node src/gazebo/gz_illuminator_main.cpp)
-target_link_libraries(gz_illuminator_node gz_illuminator)
+target_link_libraries(gz_illuminator_node illuminator_node gz_illuminator)
 ament_target_dependencies(gz_illuminator_node rclcpp)
 
 install(TARGETS gz_illuminator_node
@@ -57,6 +57,9 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_illuminator_node test/test_illuminator_node.cpp)
   target_link_libraries(test_illuminator_node illuminator_node)
+
+  ament_add_gtest(test_gazebo_illuminator test/test_gazebo_illuminator.cpp)
+  target_link_libraries(test_gazebo_illuminator gz_illuminator)
 endif()
 
 ament_package()

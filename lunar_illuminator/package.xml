@@ -3,7 +3,7 @@
 <package format="3">
   <name>lunar_illuminator</name>
   <version>0.1.0</version>
-  <description>Drives a simulator's sun light from the lunar sky tracker's az/el</description>
+  <description>Drives a simulator's sun light from the lunar sky tracker's Sun direction</description>
   <maintainer email="jasmeet0915@gmail.com">Jasmeet Singh</maintainer>
   <license>Apache-2.0</license>
   <author email="jasmeet0915@gmail.com">Jasmeet Singh</author>

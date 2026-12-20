@@ -9,7 +9,7 @@
   ros__parameters:
     # Names the world: <site_id>_world.
     site_metadata_topic: /mission/site_metadata
-    # Sun az/el from lunar_sky_tracker.
+    # Sun direction (SkyObject) from lunar_sky_tracker.
     sun_topic: /lunar_sky_tracker/sun
 
     # Must match the light's name in the world SDF.
