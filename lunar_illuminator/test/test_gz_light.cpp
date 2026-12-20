@@ -14,11 +14,13 @@
 
 #include <string>
 
+#include "geometry_msgs/msg/vector3.hpp"
 #include "gtest/gtest.h"
 #include "lunar_illuminator/gazebo/gz_light.hpp"
 
 using lunar_illuminator::gazebo::lightConfigTopic;
-using lunar_illuminator::gazebo::withDirection;
+using lunar_illuminator::gazebo::withSunDirection;
+using lunar_illuminator::gazebo::worldNameForSite;
 
 namespace
 {
@@ -44,38 +46,64 @@ gz::msgs::Light sunLight()
   light.set_cast_shadows(true);
   return light;
 }
+
+geometry_msgs::msg::Vector3 vec(double x, double y, double z)
+{
+  geometry_msgs::msg::Vector3 v;
+  v.x = x;
+  v.y = y;
+  v.z = z;
+  return v;
+}
 }  // namespace
 
-TEST(WithDirection, CarriesTheRequestedDirection)
+TEST(WorldNameForSite, AppendsWorldSuffix)
 {
-  const auto msg = withDirection(
-    sunLight(), lunar_illuminator::Vector3{-0.1, -0.2, -0.9});
+  EXPECT_EQ(worldNameForSite("shackleton_rim"), "shackleton_rim_world");
+}
+
+TEST(WorldNameForSite, EmptySiteIdYieldsEmptyString)
+{
+  // Callers must never build a topic against a half-formed world name.
+  EXPECT_EQ(worldNameForSite(""), "");
+}
+
+TEST(WithSunDirection, LightTravelsAwayFromTheSun)
+{
+  // gz.msgs.Light's direction is where the light travels: from the Sun into
+  // the scene, so the negated Sun vector.
+  const auto msg = withSunDirection(sunLight(), vec(0.1, 0.2, 0.9));
   EXPECT_DOUBLE_EQ(msg.direction().x(), -0.1);
   EXPECT_DOUBLE_EQ(msg.direction().y(), -0.2);
   EXPECT_DOUBLE_EQ(msg.direction().z(), -0.9);
 }
 
-TEST(WithDirection, KeepsTheTemplateNameAndType)
+TEST(WithSunDirection, SunOverheadShinesStraightDown)
 {
-  const auto msg = withDirection(
-    sunLight(), lunar_illuminator::Vector3{0.0, 0.0, -1.0});
-  EXPECT_EQ(msg.name(), "sun");
-  EXPECT_EQ(msg.type(), gz::msgs::Light::DIRECTIONAL);
+  const auto msg = withSunDirection(sunLight(), vec(0.0, 0.0, 1.0));
+  EXPECT_DOUBLE_EQ(msg.direction().x(), 0.0);
+  EXPECT_DOUBLE_EQ(msg.direction().y(), 0.0);
+  EXPECT_DOUBLE_EQ(msg.direction().z(), -1.0);
 }
 
 // The one that matters: Gazebo replaces rather than merges the light, so a
 // message missing the template's fields (intensity above all, whose wire
 // default of 0 blacks the sun out) must never go out.
-TEST(WithDirection, ChangesOnlyTheDirectionOfTheTemplate)
+TEST(WithSunDirection, ChangesOnlyTheDirectionOfTheTemplate)
 {
   const auto light_template = sunLight();
-  const auto msg = withDirection(
-    light_template, lunar_illuminator::Vector3{0.0, 0.0, -1.0});
+  // No zero components: -0.0 is an explicitly set proto field, so it would
+  // make the text dumps differ while the values are equal.
+  const auto msg = withSunDirection(light_template, vec(0.1, 0.2, 0.9));
 
   gz::msgs::Light expected = light_template;
-  expected.mutable_direction()->set_z(-1.0);
+  expected.mutable_direction()->set_x(-0.1);
+  expected.mutable_direction()->set_y(-0.2);
+  expected.mutable_direction()->set_z(-0.9);
   EXPECT_EQ(msg.DebugString(), expected.DebugString());
   EXPECT_FLOAT_EQ(msg.intensity(), 1.0f);
+  EXPECT_EQ(msg.name(), "sun");
+  EXPECT_EQ(msg.type(), gz::msgs::Light::DIRECTIONAL);
 }
 
 TEST(LightConfigTopic, IsScopedToTheWorld)

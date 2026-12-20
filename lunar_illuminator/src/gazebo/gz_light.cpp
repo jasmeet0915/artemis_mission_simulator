@@ -21,6 +21,14 @@ namespace lunar_illuminator
 namespace gazebo
 {
 
+std::string worldNameForSite(const std::string & site_id)
+{
+  if (site_id.empty()) {
+    return {};
+  }
+  return site_id + "_world";
+}
+
 std::string lightConfigTopic(const std::string & world_name)
 {
   if (world_name.empty()) {
@@ -29,13 +37,14 @@ std::string lightConfigTopic(const std::string & world_name)
   return "/world/" + world_name + "/light_config";
 }
 
-gz::msgs::Light withDirection(
-  const gz::msgs::Light & light_template, const Vector3 & direction)
+gz::msgs::Light withSunDirection(
+  const gz::msgs::Light & light_template,
+  const geometry_msgs::msg::Vector3 & sun_direction_enu)
 {
   gz::msgs::Light msg = light_template;
-  msg.mutable_direction()->set_x(direction.x);
-  msg.mutable_direction()->set_y(direction.y);
-  msg.mutable_direction()->set_z(direction.z);
+  msg.mutable_direction()->set_x(-sun_direction_enu.x);
+  msg.mutable_direction()->set_y(-sun_direction_enu.y);
+  msg.mutable_direction()->set_z(-sun_direction_enu.z);
   return msg;
 }
 

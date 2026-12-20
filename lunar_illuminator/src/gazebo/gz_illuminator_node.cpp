@@ -18,7 +18,6 @@
 #include <vector>
 
 #include "lunar_illuminator/gazebo/gz_light.hpp"
-#include "lunar_illuminator/sun_direction.hpp"
 
 namespace lunar_illuminator
 {
@@ -155,12 +154,10 @@ void GzIlluminatorNode::onSkyObject(
   }
 
   // Elevation below the horizon is ordinary geometry here; whoever owns scene
-  // appearance decides what night should look like. The Sun direction is
-  // already an ENU unit vector on the message, so we only negate it.
-  const Vector3 direction = lightDirectionEnu(
-    Vector3{msg.direction_enu.x, msg.direction_enu.y, msg.direction_enu.z});
-
-  if (!light_publisher_.Publish(withDirection(light_template_, direction))) {
+  // appearance decides what night should look like.
+  if (!light_publisher_.Publish(
+      withSunDirection(light_template_, msg.direction_enu)))
+  {
     RCLCPP_WARN_THROTTLE(
       this->get_logger(), *this->get_clock(), kWarnThrottleMs,
       "Failed to publish a light update on %s.",

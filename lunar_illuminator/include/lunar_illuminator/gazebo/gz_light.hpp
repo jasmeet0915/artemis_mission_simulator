@@ -17,13 +17,20 @@
 
 #include <string>
 
+#include "geometry_msgs/msg/vector3.hpp"
 #include "gz/msgs/light.pb.h"
-#include "lunar_illuminator/sun_direction.hpp"
 
 namespace lunar_illuminator
 {
 namespace gazebo
 {
+
+/// Gazebo world name for a site id, e.g. "shackleton_rim" -> "shackleton_rim_world".
+/**
+ * The naming convention of our Gazebo world files. Returns an empty string for
+ * an empty site id so callers never build a topic against a half-formed name.
+ */
+std::string worldNameForSite(const std::string & site_id);
 
 /// Gazebo's light update topic for a world: /world/<world_name>/light_config.
 /**
@@ -32,14 +39,17 @@ namespace gazebo
  */
 std::string lightConfigTopic(const std::string & world_name);
 
-/// Copy of the light template with only its direction set.
+/// Copy of the light template pointing away from the Sun.
 /**
- * The full message goes out on every update because Gazebo replaces rather
- * than merges the light component: a message carrying only a direction would
- * zero the colours and intensity and black the scene out.
+ * gz.msgs.Light's direction is the way the light travels, from the Sun into
+ * the scene, so it is the negated Sun direction. Nothing else in the template
+ * changes: Gazebo replaces rather than merges the light component, so a
+ * message carrying only a direction would zero the colours and intensity and
+ * black the scene out.
  */
-gz::msgs::Light withDirection(
-  const gz::msgs::Light & light_template, const Vector3 & direction);
+gz::msgs::Light withSunDirection(
+  const gz::msgs::Light & light_template,
+  const geometry_msgs::msg::Vector3 & sun_direction_enu);
 
 }  // namespace gazebo
 }  // namespace lunar_illuminator
