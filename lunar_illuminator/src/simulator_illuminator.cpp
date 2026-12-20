@@ -20,35 +20,35 @@
 namespace lunar_illuminator
 {
 
-void SimulatorIlluminator::setSite(
+void SimulatorIlluminator::setMissionSite(
   const artemis_mission_interfaces::msg::SiteMetadata & site)
 {
-  const std::lock_guard<std::mutex> lock(mutex_);
-  if (!site_ || site_->site_id != site.site_id) {
-    sun_.reset();
+  const std::lock_guard<std::mutex> lock(state_mutex_);
+  if (!mission_site_ || mission_site_->site_id != site.site_id) {
+    sim_sun_.reset();
   }
-  site_ = site;
+  mission_site_ = site;
 }
 
-void SimulatorIlluminator::updateSun(
+void SimulatorIlluminator::updateSimSun(
   const artemis_mission_interfaces::msg::SkyObject & sun)
 {
-  const std::lock_guard<std::mutex> lock(mutex_);
-  sun_ = sun;
+  const std::lock_guard<std::mutex> lock(state_mutex_);
+  sim_sun_ = sun;
 }
 
 std::optional<artemis_mission_interfaces::msg::SiteMetadata>
-SimulatorIlluminator::site() const
+SimulatorIlluminator::missionSite() const
 {
-  const std::lock_guard<std::mutex> lock(mutex_);
-  return site_;
+  const std::lock_guard<std::mutex> lock(state_mutex_);
+  return mission_site_;
 }
 
 std::optional<artemis_mission_interfaces::msg::SkyObject>
-SimulatorIlluminator::sun() const
+SimulatorIlluminator::simSun() const
 {
-  const std::lock_guard<std::mutex> lock(mutex_);
-  return sun_;
+  const std::lock_guard<std::mutex> lock(state_mutex_);
+  return sim_sun_;
 }
 
 }  // namespace lunar_illuminator

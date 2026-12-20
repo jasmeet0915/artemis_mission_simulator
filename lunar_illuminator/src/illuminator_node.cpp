@@ -34,7 +34,7 @@ IlluminatorNode::IlluminatorNode(
   const auto sun_topic = this->declare_parameter<std::string>(
     "sun_topic", "/lunar_sky_tracker/sun");
 
-  illuminator_ = make_illuminator(
+  sim_illuminator_ = make_illuminator(
     this->get_node_parameters_interface(), this->get_node_logging_interface());
 
   // The mission manager latches site metadata, so match its durability or a
@@ -42,18 +42,18 @@ IlluminatorNode::IlluminatorNode(
   rclcpp::QoS metadata_qos{1};
   metadata_qos.transient_local();
 
-  site_metadata_subscription_ =
+  mission_site_subscription_ =
     this->create_subscription<artemis_mission_interfaces::msg::SiteMetadata>(
     site_metadata_topic, metadata_qos,
     [this](const artemis_mission_interfaces::msg::SiteMetadata & msg) {
-      this->onSiteMetadata(msg);
+      this->onMissionSiteMetadata(msg);
     });
 
-  sun_subscription_ =
+  sky_tracker_sun_subscription_ =
     this->create_subscription<artemis_mission_interfaces::msg::SkyObject>(
     sun_topic, 10,
     [this](const artemis_mission_interfaces::msg::SkyObject & msg) {
-      this->onSkyObject(msg);
+      this->onSkyTrackerSun(msg);
     });
 
   RCLCPP_INFO(
@@ -62,7 +62,7 @@ IlluminatorNode::IlluminatorNode(
     site_metadata_topic.c_str());
 }
 
-void IlluminatorNode::onSiteMetadata(
+void IlluminatorNode::onMissionSiteMetadata(
   const artemis_mission_interfaces::msg::SiteMetadata & msg)
 {
   if (msg.site_id.empty()) {
@@ -74,18 +74,18 @@ void IlluminatorNode::onSiteMetadata(
 
   // Latched metadata is re-delivered; the store keeps the Sun for the same
   // site, so only a real change is worth a log line.
-  illuminator_->setSite(msg);
-  if (msg.site_id != site_id_) {
-    site_id_ = msg.site_id;
+  sim_illuminator_->setMissionSite(msg);
+  if (msg.site_id != mission_site_id_) {
+    mission_site_id_ = msg.site_id;
     RCLCPP_INFO(
       this->get_logger(), "Illuminating '%s'.", msg.display_name.c_str());
   }
 }
 
-void IlluminatorNode::onSkyObject(
+void IlluminatorNode::onSkyTrackerSun(
   const artemis_mission_interfaces::msg::SkyObject & msg)
 {
-  if (site_id_.empty()) {
+  if (mission_site_id_.empty()) {
     RCLCPP_WARN_THROTTLE(
       this->get_logger(), *this->get_clock(), kWarnThrottleMs,
       "Dropping sun updates until site metadata names the site.");
@@ -94,7 +94,7 @@ void IlluminatorNode::onSkyObject(
 
   // Elevation below the horizon is stored too: what night looks like is the
   // scene's business, not the illuminator's.
-  illuminator_->updateSun(msg);
+  sim_illuminator_->updateSimSun(msg);
 }
 
 }  // namespace lunar_illuminator

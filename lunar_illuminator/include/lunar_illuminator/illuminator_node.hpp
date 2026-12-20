@@ -49,17 +49,17 @@ public:
     const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
 
 private:
-  void onSiteMetadata(const artemis_mission_interfaces::msg::SiteMetadata & msg);
-  void onSkyObject(const artemis_mission_interfaces::msg::SkyObject & msg);
+  void onMissionSiteMetadata(const artemis_mission_interfaces::msg::SiteMetadata & msg);
+  void onSkyTrackerSun(const artemis_mission_interfaces::msg::SkyObject & msg);
 
-  std::unique_ptr<SimulatorIlluminator> illuminator_;
+  std::unique_ptr<SimulatorIlluminator> sim_illuminator_;
   // Current site; empty until site metadata names one.
-  std::string site_id_;
+  std::string mission_site_id_;
 
   rclcpp::Subscription<artemis_mission_interfaces::msg::SiteMetadata>::SharedPtr
-    site_metadata_subscription_;
+    mission_site_subscription_;
   rclcpp::Subscription<artemis_mission_interfaces::msg::SkyObject>::SharedPtr
-    sun_subscription_;
+    sky_tracker_sun_subscription_;
 };
 
 }  // namespace lunar_illuminator

@@ -27,7 +27,7 @@ namespace lunar_illuminator
 /// Holds the latest site and Sun for a simulator to apply at its own pace.
 /**
  * IlluminatorNode writes through the setters as ROS messages arrive; a derived
- * simulator class reads copies through site() and sun() from its own update
+ * simulator class reads copies through missionSite() and simSun() from its own update
  * loop. ROS message arrival never drives the simulator directly.
  *
  * Thread-safe: the setters and getters may be called from different threads.
@@ -42,24 +42,24 @@ public:
 
   /// Store the site. A different site_id clears the held Sun, which was
   /// computed for the old site; the same site re-delivered keeps it.
-  void setSite(const artemis_mission_interfaces::msg::SiteMetadata & site);
+  void setMissionSite(const artemis_mission_interfaces::msg::SiteMetadata & site);
 
   /// Store the latest Sun.
-  void updateSun(const artemis_mission_interfaces::msg::SkyObject & sun);
+  void updateSimSun(const artemis_mission_interfaces::msg::SkyObject & sun);
 
 protected:
   SimulatorIlluminator() = default;
 
   /// Copy of the latest site, if any.
-  std::optional<artemis_mission_interfaces::msg::SiteMetadata> site() const;
+  std::optional<artemis_mission_interfaces::msg::SiteMetadata> missionSite() const;
 
   /// Copy of the latest Sun for the current site, if any.
-  std::optional<artemis_mission_interfaces::msg::SkyObject> sun() const;
+  std::optional<artemis_mission_interfaces::msg::SkyObject> simSun() const;
 
 private:
-  mutable std::mutex mutex_;
-  std::optional<artemis_mission_interfaces::msg::SiteMetadata> site_;
-  std::optional<artemis_mission_interfaces::msg::SkyObject> sun_;
+  mutable std::mutex state_mutex_;
+  std::optional<artemis_mission_interfaces::msg::SiteMetadata> mission_site_;
+  std::optional<artemis_mission_interfaces::msg::SkyObject> sim_sun_;
 };
 
 }  // namespace lunar_illuminator

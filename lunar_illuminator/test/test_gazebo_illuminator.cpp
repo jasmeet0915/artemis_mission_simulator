@@ -72,7 +72,7 @@ public:
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     while (std::chrono::steady_clock::now() < deadline) {
       {
-        const std::lock_guard<std::mutex> lock(mutex_);
+        const std::lock_guard<std::mutex> lock(state_mutex_);
         if (last_) {
           return last_;
         }
@@ -85,12 +85,12 @@ public:
 private:
   void onLight(const gz::msgs::Light & msg)
   {
-    const std::lock_guard<std::mutex> lock(mutex_);
+    const std::lock_guard<std::mutex> lock(state_mutex_);
     last_ = msg;
   }
 
   gz::transport::Node node_;
-  std::mutex mutex_;
+  std::mutex state_mutex_;
   std::optional<gz::msgs::Light> last_;
 };
 
@@ -109,7 +109,7 @@ TEST_F(GazeboIlluminatorTest, DefaultsMatchTheSdfSun)
 {
   auto node = makeNode();
   const auto illuminator = makeIlluminator(*node);
-  const auto & light = illuminator->lightTemplate();
+  const auto & light = illuminator->sunLightTemplate();
 
   EXPECT_EQ(light.name(), "sun");
   EXPECT_EQ(light.type(), gz::msgs::Light::DIRECTIONAL);
@@ -138,7 +138,7 @@ TEST_F(GazeboIlluminatorTest, ParameterOverridesReachTheTemplate)
     {rclcpp::Parameter("intensity", 0.5),
       rclcpp::Parameter("diffuse", std::vector<double>{1.0, 0.5, 0.25})});
   const auto illuminator = makeIlluminator(*node);
-  const auto & light = illuminator->lightTemplate();
+  const auto & light = illuminator->sunLightTemplate();
 
   EXPECT_FLOAT_EQ(light.intensity(), 0.5f);
   EXPECT_FLOAT_EQ(light.diffuse().r(), 1.0f);
@@ -154,12 +154,12 @@ TEST_F(GazeboIlluminatorTest, PublishesTheLightAwayFromTheSun)
   LightListener listener;
   const auto illuminator = makeIlluminator(*node);
 
-  illuminator->setSite(testSite());
+  illuminator->setMissionSite(testSite());
   artemis_mission_interfaces::msg::SkyObject sun;
   sun.direction_enu.x = 0.1;
   sun.direction_enu.y = 0.2;
   sun.direction_enu.z = 0.9;
-  illuminator->updateSun(sun);
+  illuminator->updateSimSun(sun);
 
   const auto light = listener.waitForLight(3000ms);
   ASSERT_TRUE(light.has_value());
@@ -175,6 +175,6 @@ TEST_F(GazeboIlluminatorTest, NothingIsPublishedWithoutASun)
   LightListener listener;
   const auto illuminator = makeIlluminator(*node);
 
-  illuminator->setSite(testSite());
+  illuminator->setMissionSite(testSite());
   EXPECT_FALSE(listener.waitForLight(500ms).has_value());
 }

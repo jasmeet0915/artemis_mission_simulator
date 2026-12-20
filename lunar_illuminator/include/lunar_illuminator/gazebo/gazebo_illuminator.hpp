@@ -35,7 +35,7 @@ namespace gazebo
 /**
  * A thread wakes at update_rate_hz, reads the latest site and Sun from the
  * base, advertises the site's world light_config topic when the site changes
- * and publishes the light. An unchanged light is republished every tick on
+ * and publishes the light. An unchanged light is republished every pass on
  * purpose: it restores the light after a dropped message or a Gazebo restart.
  */
 class GazeboIlluminator : public SimulatorIlluminator
@@ -51,28 +51,28 @@ public:
   ~GazeboIlluminator() override;
 
   /// The complete light spec sent on every update; only the direction changes.
-  const gz::msgs::Light & lightTemplate() const {return light_template_;}
+  const gz::msgs::Light & sunLightTemplate() const {return sun_light_template_;}
 
 private:
-  void run();
-  void tick();
+  /// Applies the latest mission site and sun to the Gazebo world each period.
+  void illuminationLoop();
 
   const rclcpp::Logger logger_;
-  const gz::msgs::Light light_template_;
-  const std::chrono::nanoseconds update_period_;
+  const gz::msgs::Light sun_light_template_;
+  const std::chrono::nanoseconds sun_update_period_;
   // Throttles loop warnings; steady so a paused sim clock cannot mute them.
-  rclcpp::Clock warn_clock_{RCL_STEADY_TIME};
+  rclcpp::Clock loop_warn_clock_{RCL_STEADY_TIME};
 
-  // Touched only by the loop thread.
-  gz::transport::Node gz_node_;
-  gz::transport::Node::Publisher light_publisher_;
-  std::string advertised_site_id_;
+  // Touched only by the illumination thread.
+  gz::transport::Node gz_transport_node_;
+  gz::transport::Node::Publisher sun_light_publisher_;
+  std::string current_site_id_;
 
-  std::mutex stop_mutex_;
-  std::condition_variable stop_cv_;
-  bool stop_{false};
+  std::mutex loop_stop_mutex_;
+  std::condition_variable loop_stop_cv_;
+  bool loop_stop_{false};
   // Declared last so it starts only once every member above exists.
-  std::thread loop_thread_;
+  std::thread illumination_thread_;
 };
 
 }  // namespace gazebo

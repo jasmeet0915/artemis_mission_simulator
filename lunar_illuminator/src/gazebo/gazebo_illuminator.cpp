@@ -34,7 +34,7 @@ constexpr int kWarnThrottleMs = 5000;
 using ParametersInterface = rclcpp::node_interfaces::NodeParametersInterface;
 using LoggingInterface = rclcpp::node_interfaces::NodeLoggingInterface;
 
-gz::msgs::Color toColor(const std::vector<double> & rgba)
+gz::msgs::Color colorFromRgba(const std::vector<double> & rgba)
 {
   // Alpha defaults to opaque if the parameter gives only RGB.
   gz::msgs::Color color;
@@ -45,7 +45,7 @@ gz::msgs::Color toColor(const std::vector<double> & rgba)
   return color;
 }
 
-gz::msgs::Light lightFromParameters(ParametersInterface & parameters)
+gz::msgs::Light sunLightFromParameters(ParametersInterface & parameters)
 {
   // gz.msgs.Light zeroes every field it is not given, and Gazebo replaces the
   // light wholesale, so every field the sun needs is set here. The parameter
@@ -61,11 +61,11 @@ gz::msgs::Light lightFromParameters(ParametersInterface & parameters)
   light.set_intensity(
     static_cast<float>(
       parameters.declare_parameter("intensity", ParameterValue(1.0)).get<double>()));
-  *light.mutable_diffuse() = toColor(
+  *light.mutable_diffuse() = colorFromRgba(
     parameters.declare_parameter(
       "diffuse", ParameterValue(std::vector<double>{0.8, 0.8, 0.8, 1.0}))
     .get<std::vector<double>>());
-  *light.mutable_specular() = toColor(
+  *light.mutable_specular() = colorFromRgba(
     parameters.declare_parameter(
       "specular", ParameterValue(std::vector<double>{0.2, 0.2, 0.2, 1.0}))
     .get<std::vector<double>>());
@@ -87,7 +87,7 @@ gz::msgs::Light lightFromParameters(ParametersInterface & parameters)
   return light;
 }
 
-std::chrono::nanoseconds periodFromParameters(ParametersInterface & parameters)
+std::chrono::nanoseconds sunUpdatePeriodFromParameters(ParametersInterface & parameters)
 {
   const double rate_hz = parameters.declare_parameter(
     "update_rate_hz", rclcpp::ParameterValue(10.0)).get<double>();
@@ -103,65 +103,60 @@ GazeboIlluminator::GazeboIlluminator(
   const ParametersInterface::SharedPtr & parameters,
   const LoggingInterface::SharedPtr & logging)
 : logger_(logging->get_logger()),
-  light_template_(lightFromParameters(*parameters)),
-  update_period_(periodFromParameters(*parameters)),
-  loop_thread_([this] {run();})
+  sun_light_template_(sunLightFromParameters(*parameters)),
+  sun_update_period_(sunUpdatePeriodFromParameters(*parameters)),
+  illumination_thread_([this] {illuminationLoop();})
 {
 }
 
 GazeboIlluminator::~GazeboIlluminator()
 {
   {
-    const std::lock_guard<std::mutex> lock(stop_mutex_);
-    stop_ = true;
+    const std::lock_guard<std::mutex> lock(loop_stop_mutex_);
+    loop_stop_ = true;
   }
-  stop_cv_.notify_all();
-  loop_thread_.join();
+  loop_stop_cv_.notify_all();
+  illumination_thread_.join();
 }
 
-void GazeboIlluminator::run()
+void GazeboIlluminator::illuminationLoop()
 {
-  std::unique_lock<std::mutex> lock(stop_mutex_);
-  while (!stop_) {
-    lock.unlock();
-    tick();
-    lock.lock();
-    // Wakes early on stop, so shutdown never waits out a period.
-    stop_cv_.wait_for(lock, update_period_, [this] {return stop_;});
-  }
-}
+  std::unique_lock<std::mutex> stop_lock(loop_stop_mutex_);
+  while (!loop_stop_) {
+    stop_lock.unlock();
 
-void GazeboIlluminator::tick()
-{
-  const auto site = this->site();
-  if (!site) {
-    return;
-  }
-
-  if (site->site_id != advertised_site_id_) {
-    const std::string topic = lightConfigTopic(worldNameForSite(site->site_id));
-    light_publisher_ = gz_node_.Advertise<gz::msgs::Light>(topic);
-    if (!light_publisher_) {
-      // Not remembered, so the next tick tries again.
-      advertised_site_id_.clear();
-      RCLCPP_ERROR_THROTTLE(
-        logger_, warn_clock_, kWarnThrottleMs,
-        "Could not advertise '%s'; retrying.", topic.c_str());
-      return;
+    const auto mission_site = missionSite();
+    if (mission_site && mission_site->site_id != current_site_id_) {
+      const std::string topic =
+        lightConfigTopic(gazeboWorldNameForSite(mission_site->site_id));
+      sun_light_publisher_ = gz_transport_node_.Advertise<gz::msgs::Light>(topic);
+      if (sun_light_publisher_) {
+        current_site_id_ = mission_site->site_id;
+        RCLCPP_INFO(logger_, "Light topic: %s", topic.c_str());
+      } else {
+        // Not remembered, so the next pass tries again.
+        current_site_id_.clear();
+        RCLCPP_ERROR_THROTTLE(
+          logger_, loop_warn_clock_, kWarnThrottleMs,
+          "Could not advertise '%s'; retrying.", topic.c_str());
+      }
     }
-    advertised_site_id_ = site->site_id;
-    RCLCPP_INFO(logger_, "Light topic: %s", topic.c_str());
-  }
 
-  const auto sun = this->sun();
-  if (!sun) {
-    return;
-  }
+    // Republished every pass even when unchanged: restores the light after a
+    // dropped message or a Gazebo restart.
+    const auto sim_sun = simSun();
+    if (sim_sun && sun_light_publisher_ &&
+      !sun_light_publisher_.Publish(
+        orientSunLight(sun_light_template_, sim_sun->direction_enu)))
+    {
+      RCLCPP_WARN_THROTTLE(
+        logger_, loop_warn_clock_, kWarnThrottleMs,
+        "Failed to publish the sun light for site '%s'.", current_site_id_.c_str());
+    }
 
-  if (!light_publisher_.Publish(withSunDirection(light_template_, sun->direction_enu))) {
-    RCLCPP_WARN_THROTTLE(
-      logger_, warn_clock_, kWarnThrottleMs,
-      "Failed to publish a light update for site '%s'.", site->site_id.c_str());
+    stop_lock.lock();
+    // Wakes early on stop, so shutdown never waits out a period.
+    loop_stop_cv_.wait_for(stop_lock, sun_update_period_, [this] {return loop_stop_;});
   }
 }
 

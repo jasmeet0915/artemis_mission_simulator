@@ -30,7 +30,7 @@ namespace gazebo
  * The naming convention of our Gazebo world files. Returns an empty string for
  * an empty site id so callers never build a topic against a half-formed name.
  */
-std::string worldNameForSite(const std::string & site_id);
+std::string gazeboWorldNameForSite(const std::string & site_id);
 
 /// Gazebo's light update topic for a world: /world/<world_name>/light_config.
 /**
@@ -47,7 +47,7 @@ std::string lightConfigTopic(const std::string & world_name);
  * message carrying only a direction would zero the colours and intensity and
  * black the scene out.
  */
-gz::msgs::Light withSunDirection(
+gz::msgs::Light orientSunLight(
   const gz::msgs::Light & light_template,
   const geometry_msgs::msg::Vector3 & sun_direction_enu);
 
