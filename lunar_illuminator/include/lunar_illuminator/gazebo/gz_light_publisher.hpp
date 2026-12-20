@@ -36,6 +36,9 @@ namespace gazebo
 struct LightAppearance
 {
   std::string name{"sun"};
+  // gz.msgs.Light defaults intensity to 0 on the wire, which blacks a
+  // replaced light out; SDFormat's <light> default is 1.0, so mirror that.
+  float intensity{1.0f};
   std::array<float, 4> diffuse{{0.8f, 0.8f, 0.8f, 1.0f}};
   std::array<float, 4> specular{{0.2f, 0.2f, 0.2f, 1.0f}};
   // float, not double: gz.msgs.Light stores these as float, so a double here

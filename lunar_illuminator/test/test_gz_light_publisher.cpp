@@ -27,6 +27,7 @@ LightAppearance sunAppearance()
   // Mirrors <light name="sun"> in the world SDFs.
   LightAppearance appearance;
   appearance.name = "sun";
+  appearance.intensity = 1.0f;
   appearance.diffuse = {0.8f, 0.8f, 0.8f, 1.0f};
   appearance.specular = {0.2f, 0.2f, 0.2f, 1.0f};
   appearance.attenuation_range = 1000.0f;
@@ -72,6 +73,10 @@ TEST(BuildLightMsg, AlwaysCarriesTheFullAppearanceNotJustDirection)
   EXPECT_FLOAT_EQ(msg.specular().g(), 0.2f);
   EXPECT_FLOAT_EQ(msg.specular().b(), 0.2f);
   EXPECT_FLOAT_EQ(msg.specular().a(), 1.0f);
+
+  // Intensity 0 on the wire is what blacks a replaced sun out, so it must be
+  // carried like the other appearance fields.
+  EXPECT_FLOAT_EQ(msg.intensity(), 1.0f);
 
   EXPECT_FLOAT_EQ(msg.range(), 1000.0f);
   EXPECT_FLOAT_EQ(msg.attenuation_constant(), 0.9f);

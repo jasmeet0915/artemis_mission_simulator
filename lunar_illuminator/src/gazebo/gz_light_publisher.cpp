@@ -59,6 +59,9 @@ gz::msgs::Light GzLightPublisher::buildLightMsg(
   gz::msgs::Light msg;
   msg.set_name(appearance.name);
   msg.set_type(gz::msgs::Light::DIRECTIONAL);
+  // Without this the light replaces the sun at intensity 0 and the scene
+  // falls back to ambient only, a flat grey mass with no shadows.
+  msg.set_intensity(appearance.intensity);
 
   msg.mutable_diffuse()->set_r(appearance.diffuse[0]);
   msg.mutable_diffuse()->set_g(appearance.diffuse[1]);

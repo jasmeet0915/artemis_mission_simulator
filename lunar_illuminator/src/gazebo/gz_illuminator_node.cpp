@@ -79,6 +79,8 @@ LightAppearance GzIlluminatorNode::readAppearanceParameters()
 {
   LightAppearance appearance;
   appearance.name = this->declare_parameter<std::string>("light_name", "sun");
+  appearance.intensity = static_cast<float>(
+    this->declare_parameter<double>("intensity", 1.0));
 
   appearance.diffuse = toRgba(
     this->declare_parameter<std::vector<double>>(
