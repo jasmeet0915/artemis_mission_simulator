@@ -12,6 +12,15 @@ find_package(geometry_msgs REQUIRED)
 find_package(gz-transport13 REQUIRED)
 find_package(gz-msgs10 REQUIRED)
 
+# --- simulator-agnostic node ------------------------------------------------
+# Subscriptions and ordering only; links nothing from any simulator, which is
+# what keeps a second simulator a new SimulatorIlluminator, not a new node.
+add_library(illuminator_node src/illuminator_node.cpp)
+target_include_directories(illuminator_node PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>)
+ament_target_dependencies(illuminator_node rclcpp artemis_mission_interfaces)
+
 # --- Gazebo-specific layer ---------------------------------------------------
 add_library(gz_illuminator
   src/gazebo/gz_light.cpp
@@ -30,7 +39,7 @@ ament_target_dependencies(gz_illuminator_node rclcpp)
 
 install(TARGETS gz_illuminator_node
   DESTINATION lib/${PROJECT_NAME})
-install(TARGETS gz_illuminator
+install(TARGETS illuminator_node gz_illuminator
   DESTINATION lib)
 install(DIRECTORY include/
   DESTINATION include)
@@ -45,6 +54,9 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_gz_light test/test_gz_light.cpp)
   target_link_libraries(test_gz_light gz_illuminator)
+
+  ament_add_gtest(test_illuminator_node test/test_illuminator_node.cpp)
+  target_link_libraries(test_illuminator_node illuminator_node)
 endif()
 
 ament_package()

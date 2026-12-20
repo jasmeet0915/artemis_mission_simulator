@@ -1,0 +1,64 @@
+// Copyright 2026 Jasmeet Singh
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+#ifndef LUNAR_ILLUMINATOR__ILLUMINATOR_NODE_HPP_
+#define LUNAR_ILLUMINATOR__ILLUMINATOR_NODE_HPP_
+
+#include <functional>
+#include <memory>
+#include <string>
+
+#include "artemis_mission_interfaces/msg/site_metadata.hpp"
+#include "artemis_mission_interfaces/msg/sky_object.hpp"
+#include "lunar_illuminator/simulator_illuminator.hpp"
+#include "rclcpp/rclcpp.hpp"
+
+namespace lunar_illuminator
+{
+
+/// Builds the simulator side from the node, so it can declare its own
+/// parameters and log through the node.
+using SimulatorIlluminatorFactory =
+  std::function<std::unique_ptr<SimulatorIlluminator>(rclcpp::Node &)>;
+
+/// Feeds site metadata and the sky tracker's Sun into a SimulatorIlluminator.
+/**
+ * Simulator-agnostic: nothing can be illuminated until site metadata names the
+ * site, so Sun messages before that are dropped.
+ */
+class IlluminatorNode : public rclcpp::Node
+{
+public:
+  explicit IlluminatorNode(
+    SimulatorIlluminatorFactory make_illuminator,
+    const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
+
+private:
+  void onSiteMetadata(const artemis_mission_interfaces::msg::SiteMetadata & msg);
+  void onSkyObject(const artemis_mission_interfaces::msg::SkyObject & msg);
+
+  std::unique_ptr<SimulatorIlluminator> illuminator_;
+  // Last site the simulator accepted; empty until one succeeds.
+  std::string site_id_;
+  bool site_ready_{false};
+
+  rclcpp::Subscription<artemis_mission_interfaces::msg::SiteMetadata>::SharedPtr
+    site_metadata_subscription_;
+  rclcpp::Subscription<artemis_mission_interfaces::msg::SkyObject>::SharedPtr
+    sun_subscription_;
+};
+
+}  // namespace lunar_illuminator
+
+#endif  // LUNAR_ILLUMINATOR__ILLUMINATOR_NODE_HPP_
