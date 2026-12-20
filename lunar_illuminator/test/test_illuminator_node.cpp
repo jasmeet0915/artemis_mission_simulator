@@ -95,7 +95,7 @@ protected:
     options.parameter_overrides(
       {{"site_metadata_topic", site_topic_}, {"sun_topic", sun_topic_}});
     node_ = std::make_shared<IlluminatorNode>(
-      [&fake](rclcpp::Node &) {return std::move(fake);}, options);
+      [&fake](const auto &, const auto &) {return std::move(fake);}, options);
     executor_.add_node(node_);
 
     ASSERT_TRUE(

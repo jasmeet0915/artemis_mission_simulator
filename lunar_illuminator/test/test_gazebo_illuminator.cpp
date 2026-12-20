@@ -54,7 +54,7 @@ protected:
   static std::unique_ptr<GazeboIlluminator> makeIlluminator(rclcpp::Node & node)
   {
     return std::make_unique<GazeboIlluminator>(
-      node.get_node_parameters_interface(), node.get_logger());
+      node.get_node_parameters_interface(), node.get_node_logging_interface());
   }
 };
 

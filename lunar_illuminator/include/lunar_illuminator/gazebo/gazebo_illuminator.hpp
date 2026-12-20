@@ -45,7 +45,7 @@ public:
   /// Takes only what it needs from the node: it cannot create ROS entities.
   GazeboIlluminator(
     const rclcpp::node_interfaces::NodeParametersInterface::SharedPtr & parameters,
-    const rclcpp::Logger & logger);
+    const rclcpp::node_interfaces::NodeLoggingInterface::SharedPtr & logging);
 
   /// Stops and joins the loop.
   ~GazeboIlluminator() override;

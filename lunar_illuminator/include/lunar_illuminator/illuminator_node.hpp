@@ -27,10 +27,13 @@
 namespace lunar_illuminator
 {
 
-/// Builds the simulator side from the node, so it can declare its own
-/// parameters and log through the node.
+/// Builds the simulator side from the node's parameters and logging
+/// interfaces only: it can declare its own parameters and log, but cannot
+/// create ROS entities.
 using SimulatorIlluminatorFactory =
-  std::function<std::unique_ptr<SimulatorIlluminator>(rclcpp::Node &)>;
+  std::function<std::unique_ptr<SimulatorIlluminator>(
+      const rclcpp::node_interfaces::NodeParametersInterface::SharedPtr &,
+      const rclcpp::node_interfaces::NodeLoggingInterface::SharedPtr &)>;
 
 /// Stores site metadata and the sky tracker's Sun into a SimulatorIlluminator.
 /**

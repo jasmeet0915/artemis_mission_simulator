@@ -34,7 +34,8 @@ IlluminatorNode::IlluminatorNode(
   const auto sun_topic = this->declare_parameter<std::string>(
     "sun_topic", "/lunar_sky_tracker/sun");
 
-  illuminator_ = make_illuminator(*this);
+  illuminator_ = make_illuminator(
+    this->get_node_parameters_interface(), this->get_node_logging_interface());
 
   // The mission manager latches site metadata, so match its durability or a
   // late-joining illuminator would never learn the site.

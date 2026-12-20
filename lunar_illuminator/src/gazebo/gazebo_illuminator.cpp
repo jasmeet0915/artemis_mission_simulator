@@ -32,6 +32,7 @@ namespace
 constexpr int kWarnThrottleMs = 5000;
 
 using ParametersInterface = rclcpp::node_interfaces::NodeParametersInterface;
+using LoggingInterface = rclcpp::node_interfaces::NodeLoggingInterface;
 
 gz::msgs::Color toColor(const std::vector<double> & rgba)
 {
@@ -44,43 +45,52 @@ gz::msgs::Color toColor(const std::vector<double> & rgba)
   return color;
 }
 
-template<typename T>
-T declare(ParametersInterface & parameters, const std::string & name, const T & fallback)
-{
-  return parameters.declare_parameter(name, rclcpp::ParameterValue(fallback)).get<T>();
-}
-
 gz::msgs::Light lightFromParameters(ParametersInterface & parameters)
 {
   // gz.msgs.Light zeroes every field it is not given, and Gazebo replaces the
   // light wholesale, so every field the sun needs is set here. The parameter
   // defaults mirror <light name="sun"> in the world SDFs (intensity 1.0 is
   // SDFormat's default; leaving it unset would black the sun out).
-
-  // gz.msgs.Light stores these as float; ROS parameters are double.
-  const auto float_param = [&parameters](const std::string & name, double fallback) {
-      return static_cast<float>(declare(parameters, name, fallback));
-    };
+  // gz.msgs.Light stores the scalars as float; ROS parameters are double.
+  using rclcpp::ParameterValue;
 
   gz::msgs::Light light;
-  light.set_name(declare<std::string>(parameters, "light_name", "sun"));
+  light.set_name(
+    parameters.declare_parameter("light_name", ParameterValue("sun")).get<std::string>());
   light.set_type(gz::msgs::Light::DIRECTIONAL);
-  light.set_intensity(float_param("intensity", 1.0));
+  light.set_intensity(
+    static_cast<float>(
+      parameters.declare_parameter("intensity", ParameterValue(1.0)).get<double>()));
   *light.mutable_diffuse() = toColor(
-    declare(parameters, "diffuse", std::vector<double>{0.8, 0.8, 0.8, 1.0}));
+    parameters.declare_parameter(
+      "diffuse", ParameterValue(std::vector<double>{0.8, 0.8, 0.8, 1.0}))
+    .get<std::vector<double>>());
   *light.mutable_specular() = toColor(
-    declare(parameters, "specular", std::vector<double>{0.2, 0.2, 0.2, 1.0}));
-  light.set_range(float_param("attenuation_range", 1000.0));
-  light.set_attenuation_constant(float_param("attenuation_constant", 0.9));
-  light.set_attenuation_linear(float_param("attenuation_linear", 0.01));
-  light.set_attenuation_quadratic(float_param("attenuation_quadratic", 0.001));
-  light.set_cast_shadows(declare(parameters, "cast_shadows", true));
+    parameters.declare_parameter(
+      "specular", ParameterValue(std::vector<double>{0.2, 0.2, 0.2, 1.0}))
+    .get<std::vector<double>>());
+  light.set_range(
+    static_cast<float>(
+      parameters.declare_parameter("attenuation_range", ParameterValue(1000.0)).get<double>()));
+  light.set_attenuation_constant(
+    static_cast<float>(
+      parameters.declare_parameter("attenuation_constant", ParameterValue(0.9)).get<double>()));
+  light.set_attenuation_linear(
+    static_cast<float>(
+      parameters.declare_parameter("attenuation_linear", ParameterValue(0.01)).get<double>()));
+  light.set_attenuation_quadratic(
+    static_cast<float>(
+      parameters.declare_parameter("attenuation_quadratic", ParameterValue(0.001))
+      .get<double>()));
+  light.set_cast_shadows(
+    parameters.declare_parameter("cast_shadows", ParameterValue(true)).get<bool>());
   return light;
 }
 
 std::chrono::nanoseconds periodFromParameters(ParametersInterface & parameters)
 {
-  const double rate_hz = declare(parameters, "update_rate_hz", 10.0);
+  const double rate_hz = parameters.declare_parameter(
+    "update_rate_hz", rclcpp::ParameterValue(10.0)).get<double>();
   if (rate_hz <= 0.0) {
     throw std::invalid_argument("update_rate_hz must be > 0.");
   }
@@ -91,8 +101,8 @@ std::chrono::nanoseconds periodFromParameters(ParametersInterface & parameters)
 
 GazeboIlluminator::GazeboIlluminator(
   const ParametersInterface::SharedPtr & parameters,
-  const rclcpp::Logger & logger)
-: logger_(logger),
+  const LoggingInterface::SharedPtr & logging)
+: logger_(logging->get_logger()),
   light_template_(lightFromParameters(*parameters)),
   update_period_(periodFromParameters(*parameters)),
   loop_thread_([this] {run();})

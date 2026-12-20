@@ -23,10 +23,9 @@ int main(int argc, char ** argv)
   rclcpp::init(argc, argv);
   rclcpp::spin(
     std::make_shared<lunar_illuminator::IlluminatorNode>(
-      [](rclcpp::Node & node) {
-        // The wiring point: hand the simulator side only what it needs.
+      [](const auto & parameters, const auto & logging) {
         return std::make_unique<lunar_illuminator::gazebo::GazeboIlluminator>(
-          node.get_node_parameters_interface(), node.get_logger());
+          parameters, logging);
       }));
   rclcpp::shutdown();
   return 0;
