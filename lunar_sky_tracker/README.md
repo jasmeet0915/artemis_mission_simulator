@@ -106,3 +106,21 @@ python3 scripts/plot_sun_path.py --site shackleton_rim --figure briefing
 - Being far from the lunar equator also keeps **temperatures** in a narrower, milder band, without the extreme equatorial day/night swing.
 
 (These plots are the ideal-horizon geometry; the actual dark/lit split needs terrain horizon masking, noted as future work.)
+
+### Shackleton Rim in detail
+
+The same lunar solar day over Shackleton Rim, as the `angles` and `orbit` figures:
+
+```bash
+python3 scripts/plot_sun_path.py --site shackleton_rim --figure angles
+python3 scripts/plot_sun_path.py --site shackleton_rim --figure orbit
+```
+
+![Sun elevation and azimuth over Shackleton Rim](media/sun_angles_shackleton_rim.png)
+
+- **Elevation** never leaves a band of about 0.5 to 1.3 deg above the horizon, peaking at 1.3 deg mid-day. Every Sun direction the illuminator receives at this site is a grazing one.
+- **Azimuth** sweeps steadily through all 360 deg once per lunar solar day (the wrap at about day 17 is the 0/360 crossing at north), so the Sun circles the site rather than crossing its sky.
+
+![Sun path over Shackleton Rim in the local ENU frame](media/sun_orbit_shackleton_rim.png)
+
+- In the local ENU frame the path is a near-flat ring hugging the horizon plane: the direction published on `/lunar_sky_tracker/sun` is almost horizontal all day, which is why low-Sun shading and long shadows dominate the simulated scene.
