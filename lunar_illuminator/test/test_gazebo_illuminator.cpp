@@ -12,19 +12,30 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <chrono>
 #include <memory>
+#include <mutex>
+#include <optional>
+#include <thread>
 #include <vector>
 
 #include "artemis_mission_interfaces/msg/site_metadata.hpp"
 #include "artemis_mission_interfaces/msg/sky_object.hpp"
 #include "gtest/gtest.h"
+#include "gz/msgs/light.pb.h"
+#include "gz/transport/Node.hh"
 #include "lunar_illuminator/gazebo/gazebo_illuminator.hpp"
 #include "rclcpp/rclcpp.hpp"
 
 using lunar_illuminator::gazebo::GazeboIlluminator;
+using namespace std::chrono_literals;
 
 namespace
 {
+
+// Never a real world: a Gazebo running during colcon test must not see this.
+constexpr char kTestSiteId[] = "illuminator_test_site";
+constexpr char kTestTopic[] = "/world/illuminator_test_site_world/light_config";
 
 class GazeboIlluminatorTest : public ::testing::Test
 {
@@ -39,7 +50,56 @@ protected:
     options.parameter_overrides(overrides);
     return std::make_shared<rclcpp::Node>("gazebo_illuminator_test", options);
   }
+
+  static std::unique_ptr<GazeboIlluminator> makeIlluminator(rclcpp::Node & node)
+  {
+    return std::make_unique<GazeboIlluminator>(
+      node.get_node_parameters_interface(), node.get_logger());
+  }
 };
+
+/// Collects light_config messages over gz-transport, as Gazebo would.
+class LightListener
+{
+public:
+  LightListener()
+  {
+    node_.Subscribe(kTestTopic, &LightListener::onLight, this);
+  }
+
+  std::optional<gz::msgs::Light> waitForLight(std::chrono::milliseconds timeout)
+  {
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    while (std::chrono::steady_clock::now() < deadline) {
+      {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        if (last_) {
+          return last_;
+        }
+      }
+      std::this_thread::sleep_for(10ms);
+    }
+    return std::nullopt;
+  }
+
+private:
+  void onLight(const gz::msgs::Light & msg)
+  {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    last_ = msg;
+  }
+
+  gz::transport::Node node_;
+  std::mutex mutex_;
+  std::optional<gz::msgs::Light> last_;
+};
+
+artemis_mission_interfaces::msg::SiteMetadata testSite()
+{
+  artemis_mission_interfaces::msg::SiteMetadata site;
+  site.site_id = kTestSiteId;
+  return site;
+}
 
 }  // namespace
 
@@ -48,8 +108,8 @@ protected:
 TEST_F(GazeboIlluminatorTest, DefaultsMatchTheSdfSun)
 {
   auto node = makeNode();
-  const GazeboIlluminator illuminator{*node};
-  const auto & light = illuminator.lightTemplate();
+  const auto illuminator = makeIlluminator(*node);
+  const auto & light = illuminator->lightTemplate();
 
   EXPECT_EQ(light.name(), "sun");
   EXPECT_EQ(light.type(), gz::msgs::Light::DIRECTIONAL);
@@ -77,8 +137,8 @@ TEST_F(GazeboIlluminatorTest, ParameterOverridesReachTheTemplate)
   auto node = makeNode(
     {rclcpp::Parameter("intensity", 0.5),
       rclcpp::Parameter("diffuse", std::vector<double>{1.0, 0.5, 0.25})});
-  const GazeboIlluminator illuminator{*node};
-  const auto & light = illuminator.lightTemplate();
+  const auto illuminator = makeIlluminator(*node);
+  const auto & light = illuminator->lightTemplate();
 
   EXPECT_FLOAT_EQ(light.intensity(), 0.5f);
   EXPECT_FLOAT_EQ(light.diffuse().r(), 1.0f);
@@ -88,20 +148,33 @@ TEST_F(GazeboIlluminatorTest, ParameterOverridesReachTheTemplate)
   EXPECT_FLOAT_EQ(light.diffuse().a(), 1.0f);
 }
 
-TEST_F(GazeboIlluminatorTest, UpdateSunBeforeSetSiteFails)
+TEST_F(GazeboIlluminatorTest, PublishesTheLightAwayFromTheSun)
 {
-  auto node = makeNode();
-  GazeboIlluminator illuminator{*node};
+  auto node = makeNode({rclcpp::Parameter("update_rate_hz", 50.0)});
+  LightListener listener;
+  const auto illuminator = makeIlluminator(*node);
+
+  illuminator->setSite(testSite());
   artemis_mission_interfaces::msg::SkyObject sun;
-  sun.direction_enu.z = 1.0;
-  EXPECT_FALSE(illuminator.updateSun(sun));
+  sun.direction_enu.x = 0.1;
+  sun.direction_enu.y = 0.2;
+  sun.direction_enu.z = 0.9;
+  illuminator->updateSun(sun);
+
+  const auto light = listener.waitForLight(3000ms);
+  ASSERT_TRUE(light.has_value());
+  EXPECT_DOUBLE_EQ(light->direction().x(), -0.1);
+  EXPECT_DOUBLE_EQ(light->direction().y(), -0.2);
+  EXPECT_DOUBLE_EQ(light->direction().z(), -0.9);
+  EXPECT_FLOAT_EQ(light->intensity(), 1.0f);
 }
 
-TEST_F(GazeboIlluminatorTest, SetSiteSucceedsForANamedSite)
+TEST_F(GazeboIlluminatorTest, NothingIsPublishedWithoutASun)
 {
-  auto node = makeNode();
-  GazeboIlluminator illuminator{*node};
-  artemis_mission_interfaces::msg::SiteMetadata site;
-  site.site_id = "shackleton_rim";
-  EXPECT_TRUE(illuminator.setSite(site));
+  auto node = makeNode({rclcpp::Parameter("update_rate_hz", 50.0)});
+  LightListener listener;
+  const auto illuminator = makeIlluminator(*node);
+
+  illuminator->setSite(testSite());
+  EXPECT_FALSE(listener.waitForLight(500ms).has_value());
 }

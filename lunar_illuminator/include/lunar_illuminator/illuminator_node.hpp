@@ -32,10 +32,11 @@ namespace lunar_illuminator
 using SimulatorIlluminatorFactory =
   std::function<std::unique_ptr<SimulatorIlluminator>(rclcpp::Node &)>;
 
-/// Feeds site metadata and the sky tracker's Sun into a SimulatorIlluminator.
+/// Stores site metadata and the sky tracker's Sun into a SimulatorIlluminator.
 /**
- * Simulator-agnostic: nothing can be illuminated until site metadata names the
- * site, so Sun messages before that are dropped.
+ * Simulator-agnostic, and only writes state: the simulator applies it from its
+ * own loop. Nothing can be illuminated until site metadata names the site, so
+ * Sun messages before that are dropped.
  */
 class IlluminatorNode : public rclcpp::Node
 {
@@ -49,9 +50,8 @@ private:
   void onSkyObject(const artemis_mission_interfaces::msg::SkyObject & msg);
 
   std::unique_ptr<SimulatorIlluminator> illuminator_;
-  // Last site the simulator accepted; empty until one succeeds.
+  // Current site; empty until site metadata names one.
   std::string site_id_;
-  bool site_ready_{false};
 
   rclcpp::Subscription<artemis_mission_interfaces::msg::SiteMetadata>::SharedPtr
     site_metadata_subscription_;

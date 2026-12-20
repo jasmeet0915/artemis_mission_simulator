@@ -15,7 +15,6 @@
 #include "lunar_illuminator/illuminator_node.hpp"
 
 #include <string>
-#include <utility>
 
 namespace lunar_illuminator
 {
@@ -65,11 +64,6 @@ IlluminatorNode::IlluminatorNode(
 void IlluminatorNode::onSiteMetadata(
   const artemis_mission_interfaces::msg::SiteMetadata & msg)
 {
-  // Metadata is latched and may be re-delivered; only act on a real change.
-  if (site_ready_ && msg.site_id == site_id_) {
-    return;
-  }
-
   if (msg.site_id.empty()) {
     RCLCPP_ERROR(
       this->get_logger(),
@@ -77,39 +71,29 @@ void IlluminatorNode::onSiteMetadata(
     return;
   }
 
-  site_ready_ = illuminator_->setSite(msg);
-  if (!site_ready_) {
-    // Not remembered, so the same site re-delivered tries again. The node
-    // stays alive: the simulator may simply not be up yet.
-    site_id_.clear();
-    RCLCPP_ERROR(
-      this->get_logger(),
-      "Simulator could not be set up for site '%s'.", msg.site_id.c_str());
-    return;
+  // Latched metadata is re-delivered; the store keeps the Sun for the same
+  // site, so only a real change is worth a log line.
+  illuminator_->setSite(msg);
+  if (msg.site_id != site_id_) {
+    site_id_ = msg.site_id;
+    RCLCPP_INFO(
+      this->get_logger(), "Illuminating '%s'.", msg.display_name.c_str());
   }
-
-  site_id_ = msg.site_id;
-  RCLCPP_INFO(
-    this->get_logger(), "Illuminating '%s'.", msg.display_name.c_str());
 }
 
 void IlluminatorNode::onSkyObject(
   const artemis_mission_interfaces::msg::SkyObject & msg)
 {
-  if (!site_ready_) {
+  if (site_id_.empty()) {
     RCLCPP_WARN_THROTTLE(
       this->get_logger(), *this->get_clock(), kWarnThrottleMs,
       "Dropping sun updates until site metadata names the site.");
     return;
   }
 
-  // Elevation below the horizon is forwarded too: what night looks like is the
+  // Elevation below the horizon is stored too: what night looks like is the
   // scene's business, not the illuminator's.
-  if (!illuminator_->updateSun(msg)) {
-    RCLCPP_WARN_THROTTLE(
-      this->get_logger(), *this->get_clock(), kWarnThrottleMs,
-      "Simulator failed to apply a sun update.");
-  }
+  illuminator_->updateSun(msg);
 }
 
 }  // namespace lunar_illuminator

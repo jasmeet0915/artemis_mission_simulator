@@ -36,25 +36,12 @@ using namespace std::chrono_literals;
 namespace
 {
 
-/// Records what the node forwards; setSite's result is under test control.
+/// Exposes the state the node stored, as a simulator's loop would read it.
 class FakeIlluminator : public SimulatorIlluminator
 {
 public:
-  bool setSite(const SiteMetadata & site) override
-  {
-    site_ids.push_back(site.site_id);
-    return site_result;
-  }
-
-  bool updateSun(const SkyObject & sun) override
-  {
-    suns.push_back(sun);
-    return true;
-  }
-
-  std::vector<std::string> site_ids;
-  std::vector<SkyObject> suns;
-  bool site_result{true};
+  using SimulatorIlluminator::site;
+  using SimulatorIlluminator::sun;
 };
 
 SiteMetadata site(const std::string & site_id)
@@ -156,31 +143,21 @@ TEST_F(IlluminatorNodeTest, SunBeforeSiteIsDropped)
   startNode();
   sun_pub_->publish(sun(0.0, 0.0, 1.0));
   spinFor(300ms);
-  EXPECT_TRUE(fake_->suns.empty());
+  EXPECT_FALSE(fake_->sun().has_value());
 }
 
 TEST_F(IlluminatorNodeTest, SiteThenSunReachesTheSimulator)
 {
   startNode();
   site_pub_->publish(site("shackleton_rim"));
-  ASSERT_TRUE(spinUntil([this] {return fake_->site_ids.size() == 1;}));
+  ASSERT_TRUE(spinUntil([this] {return fake_->site().has_value();}));
 
   // Below the horizon on purpose: night is the scene's business, not ours.
   sun_pub_->publish(sun(0.1, 0.2, 0.9, -3.0));
-  ASSERT_TRUE(spinUntil([this] {return fake_->suns.size() == 1;}));
+  ASSERT_TRUE(spinUntil([this] {return fake_->sun().has_value();}));
 
-  EXPECT_EQ(fake_->site_ids, std::vector<std::string>{"shackleton_rim"});
-  EXPECT_DOUBLE_EQ(fake_->suns[0].direction_enu.z, 0.9);
-}
-
-TEST_F(IlluminatorNodeTest, RepeatedSiteIsIgnored)
-{
-  startNode();
-  site_pub_->publish(site("shackleton_rim"));
-  ASSERT_TRUE(spinUntil([this] {return fake_->site_ids.size() == 1;}));
-  site_pub_->publish(site("shackleton_rim"));
-  spinFor(300ms);
-  EXPECT_EQ(fake_->site_ids.size(), 1u);
+  EXPECT_EQ(fake_->site()->site_id, "shackleton_rim");
+  EXPECT_DOUBLE_EQ(fake_->sun()->direction_enu.z, 0.9);
 }
 
 TEST_F(IlluminatorNodeTest, LatchedSiteReachesALateStartingNode)
@@ -190,8 +167,8 @@ TEST_F(IlluminatorNodeTest, LatchedSiteReachesALateStartingNode)
   site_pub_->publish(site("shackleton_rim"));
   spinFor(100ms);
   startNode();
-  ASSERT_TRUE(spinUntil([this] {return fake_->site_ids.size() == 1;}));
-  EXPECT_EQ(fake_->site_ids, std::vector<std::string>{"shackleton_rim"});
+  ASSERT_TRUE(spinUntil([this] {return fake_->site().has_value();}));
+  EXPECT_EQ(fake_->site()->site_id, "shackleton_rim");
 }
 
 TEST_F(IlluminatorNodeTest, EmptySiteIdIsRejected)
@@ -201,35 +178,29 @@ TEST_F(IlluminatorNodeTest, EmptySiteIdIsRejected)
   spinFor(300ms);
   sun_pub_->publish(sun(0.0, 0.0, 1.0));
   spinFor(300ms);
-  EXPECT_TRUE(fake_->site_ids.empty());
-  EXPECT_TRUE(fake_->suns.empty());
-}
-
-TEST_F(IlluminatorNodeTest, FailedSiteDropsSunAndSameSiteRetries)
-{
-  startNode();
-  fake_->site_result = false;
-  site_pub_->publish(site("shackleton_rim"));
-  ASSERT_TRUE(spinUntil([this] {return fake_->site_ids.size() == 1;}));
-  sun_pub_->publish(sun(0.0, 0.0, 1.0));
-  spinFor(300ms);
-  EXPECT_TRUE(fake_->suns.empty());
-
-  fake_->site_result = true;
-  site_pub_->publish(site("shackleton_rim"));
-  ASSERT_TRUE(spinUntil([this] {return fake_->site_ids.size() == 2;}));
-  sun_pub_->publish(sun(0.0, 0.0, 1.0));
-  ASSERT_TRUE(spinUntil([this] {return fake_->suns.size() == 1;}));
+  EXPECT_FALSE(fake_->site().has_value());
+  EXPECT_FALSE(fake_->sun().has_value());
 }
 
 TEST_F(IlluminatorNodeTest, SiteChangeSetsTheNewSite)
 {
   startNode();
   site_pub_->publish(site("shackleton_rim"));
-  ASSERT_TRUE(spinUntil([this] {return fake_->site_ids.size() == 1;}));
+  ASSERT_TRUE(spinUntil([this] {return fake_->site().has_value();}));
   site_pub_->publish(site("de_gerlache_rim"));
-  ASSERT_TRUE(spinUntil([this] {return fake_->site_ids.size() == 2;}));
-  EXPECT_EQ(
-    fake_->site_ids,
-    (std::vector<std::string>{"shackleton_rim", "de_gerlache_rim"}));
+  ASSERT_TRUE(
+    spinUntil([this] {return fake_->site()->site_id == "de_gerlache_rim";}));
+}
+
+TEST_F(IlluminatorNodeTest, RepeatedSiteKeepsTheSun)
+{
+  startNode();
+  site_pub_->publish(site("shackleton_rim"));
+  ASSERT_TRUE(spinUntil([this] {return fake_->site().has_value();}));
+  sun_pub_->publish(sun(0.0, 0.0, 1.0));
+  ASSERT_TRUE(spinUntil([this] {return fake_->sun().has_value();}));
+
+  site_pub_->publish(site("shackleton_rim"));
+  spinFor(300ms);
+  EXPECT_TRUE(fake_->sun().has_value());
 }

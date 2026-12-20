@@ -15,8 +15,12 @@
 #ifndef LUNAR_ILLUMINATOR__GAZEBO__GAZEBO_ILLUMINATOR_HPP_
 #define LUNAR_ILLUMINATOR__GAZEBO__GAZEBO_ILLUMINATOR_HPP_
 
-#include "artemis_mission_interfaces/msg/site_metadata.hpp"
-#include "artemis_mission_interfaces/msg/sky_object.hpp"
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <string>
+#include <thread>
+
 #include "gz/msgs/light.pb.h"
 #include "gz/transport/Node.hh"
 #include "lunar_illuminator/simulator_illuminator.hpp"
@@ -27,29 +31,48 @@ namespace lunar_illuminator
 namespace gazebo
 {
 
-/// Drives a Gazebo world's directional sun over gz-transport.
+/// Drives a Gazebo world's directional sun over gz-transport from its own loop.
+/**
+ * A thread wakes at update_rate_hz, reads the latest site and Sun from the
+ * base, advertises the site's world light_config topic when the site changes
+ * and publishes the light. An unchanged light is republished every tick on
+ * purpose: it restores the light after a dropped message or a Gazebo restart.
+ */
 class GazeboIlluminator : public SimulatorIlluminator
 {
 public:
-  /// Declares the light parameters on the node and builds the light template.
-  explicit GazeboIlluminator(rclcpp::Node & node);
+  /// Declares the light parameters and update_rate_hz, then starts the loop.
+  /// Takes only what it needs from the node: it cannot create ROS entities.
+  GazeboIlluminator(
+    const rclcpp::node_interfaces::NodeParametersInterface::SharedPtr & parameters,
+    const rclcpp::Logger & logger);
 
-  /// Advertise on the site's world light_config topic.
-  bool setSite(const artemis_mission_interfaces::msg::SiteMetadata & site) override;
+  /// Stops and joins the loop.
+  ~GazeboIlluminator() override;
 
-  /// Publish the template pointing away from the Sun. False before setSite.
-  bool updateSun(const artemis_mission_interfaces::msg::SkyObject & sun) override;
-
-  /// The complete light spec sent on every update.
+  /// The complete light spec sent on every update; only the direction changes.
   const gz::msgs::Light & lightTemplate() const {return light_template_;}
 
 private:
-  // Only the direction changes between updates.
-  gz::msgs::Light light_template_;
+  void run();
+  void tick();
+
+  const rclcpp::Logger logger_;
+  const gz::msgs::Light light_template_;
+  const std::chrono::nanoseconds update_period_;
+  // Throttles loop warnings; steady so a paused sim clock cannot mute them.
+  rclcpp::Clock warn_clock_{RCL_STEADY_TIME};
+
+  // Touched only by the loop thread.
   gz::transport::Node gz_node_;
-  // Invalid until setSite advertises successfully.
   gz::transport::Node::Publisher light_publisher_;
-  rclcpp::Logger logger_;
+  std::string advertised_site_id_;
+
+  std::mutex stop_mutex_;
+  std::condition_variable stop_cv_;
+  bool stop_{false};
+  // Declared last so it starts only once every member above exists.
+  std::thread loop_thread_;
 };
 
 }  // namespace gazebo

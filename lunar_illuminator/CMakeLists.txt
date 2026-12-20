@@ -15,7 +15,9 @@ find_package(gz-msgs10 REQUIRED)
 # --- simulator-agnostic node ------------------------------------------------
 # Subscriptions and ordering only; links nothing from any simulator, which is
 # what keeps a second simulator a new SimulatorIlluminator, not a new node.
-add_library(illuminator_node src/illuminator_node.cpp)
+add_library(illuminator_node
+  src/illuminator_node.cpp
+  src/simulator_illuminator.cpp)
 target_include_directories(illuminator_node PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
@@ -29,12 +31,13 @@ target_include_directories(gz_illuminator PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
 target_link_libraries(gz_illuminator
+  illuminator_node
   gz-transport13::core
   gz-msgs10::core)
 ament_target_dependencies(gz_illuminator rclcpp artemis_mission_interfaces geometry_msgs)
 
 add_executable(gz_illuminator_node src/gazebo/gz_illuminator_main.cpp)
-target_link_libraries(gz_illuminator_node illuminator_node gz_illuminator)
+target_link_libraries(gz_illuminator_node gz_illuminator)
 ament_target_dependencies(gz_illuminator_node rclcpp)
 
 install(TARGETS gz_illuminator_node
@@ -54,6 +57,9 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_gz_light test/test_gz_light.cpp)
   target_link_libraries(test_gz_light gz_illuminator)
+
+  ament_add_gtest(test_simulator_illuminator test/test_simulator_illuminator.cpp)
+  target_link_libraries(test_simulator_illuminator illuminator_node)
 
   ament_add_gtest(test_illuminator_node test/test_illuminator_node.cpp)
   target_link_libraries(test_illuminator_node illuminator_node)

@@ -15,32 +15,51 @@
 #ifndef LUNAR_ILLUMINATOR__SIMULATOR_ILLUMINATOR_HPP_
 #define LUNAR_ILLUMINATOR__SIMULATOR_ILLUMINATOR_HPP_
 
+#include <mutex>
+#include <optional>
+
 #include "artemis_mission_interfaces/msg/site_metadata.hpp"
 #include "artemis_mission_interfaces/msg/sky_object.hpp"
 
 namespace lunar_illuminator
 {
 
-/// What a simulator implements to have its sun driven by the illuminator.
+/// Holds the latest site and Sun for a simulator to apply at its own pace.
 /**
- * IlluminatorNode owns the ROS side (subscriptions, QoS, ordering) and calls
- * these. Everything about how the simulator names its world, which way its
- * light vector points or how its terrain is placed belongs in the
- * implementation.
+ * IlluminatorNode writes through the setters as ROS messages arrive; a derived
+ * simulator class reads copies through site() and sun() from its own update
+ * loop. ROS message arrival never drives the simulator directly.
+ *
+ * Thread-safe: the setters and getters may be called from different threads.
  */
 class SimulatorIlluminator
 {
 public:
   virtual ~SimulatorIlluminator() = default;
 
-  /// Prepare the simulator for this site. False: not ready, Sun updates are
-  /// dropped until a later site message succeeds.
-  virtual bool setSite(
-    const artemis_mission_interfaces::msg::SiteMetadata & site) = 0;
+  SimulatorIlluminator(const SimulatorIlluminator &) = delete;
+  SimulatorIlluminator & operator=(const SimulatorIlluminator &) = delete;
 
-  /// Apply one Sun update. False: the update could not be applied.
-  virtual bool updateSun(
-    const artemis_mission_interfaces::msg::SkyObject & sun) = 0;
+  /// Store the site. A different site_id clears the held Sun, which was
+  /// computed for the old site; the same site re-delivered keeps it.
+  void setSite(const artemis_mission_interfaces::msg::SiteMetadata & site);
+
+  /// Store the latest Sun.
+  void updateSun(const artemis_mission_interfaces::msg::SkyObject & sun);
+
+protected:
+  SimulatorIlluminator() = default;
+
+  /// Copy of the latest site, if any.
+  std::optional<artemis_mission_interfaces::msg::SiteMetadata> site() const;
+
+  /// Copy of the latest Sun for the current site, if any.
+  std::optional<artemis_mission_interfaces::msg::SkyObject> sun() const;
+
+private:
+  mutable std::mutex mutex_;
+  std::optional<artemis_mission_interfaces::msg::SiteMetadata> site_;
+  std::optional<artemis_mission_interfaces::msg::SkyObject> sun_;
 };
 
 }  // namespace lunar_illuminator

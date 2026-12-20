@@ -12,6 +12,9 @@
     # Sun direction (SkyObject) from lunar_sky_tracker.
     sun_topic: /lunar_sky_tracker/sun
 
+    # How often the Gazebo side republishes the latest Sun to the world, in Hz.
+    update_rate_hz: 10.0
+
     # Must match the light's name in the world SDF.
     light_name: sun
 
