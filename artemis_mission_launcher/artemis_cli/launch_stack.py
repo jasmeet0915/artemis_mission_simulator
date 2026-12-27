@@ -124,6 +124,21 @@ class StackLauncher:
             enter=True,
         )
 
+    def launch_illuminator(self):
+        print('[artemis] launching illuminator stack...')
+        # The illuminator is driven by the sky tracker's output, so it shares
+        # that window: split the sky_tracker pane so the illuminator runs
+        # below it. Call this after launch_sky_tracker so pane[0] is the
+        # tracker and the new pane is the illuminator.
+        pane = self.sky_tracker_window.panes[0].split_window(
+            vertical=True, attach=False)
+        self._source_workspace(pane)
+        pane.send_keys(
+            'ros2 launch lunar_illuminator lunar_illuminator.launch.py '
+            'use_sim_time:=true',
+            enter=True,
+        )
+
     def attach(self):
         os.execvp('tmux', ['tmux', 'attach-session', '-t', self.session_name])
 

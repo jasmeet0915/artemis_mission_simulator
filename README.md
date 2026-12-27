@@ -19,6 +19,12 @@
 ---
 
 <p align="center">
+  <img src="lunar_illuminator/media/shackleton_crater_timelapse.gif" alt="Shackleton crater lit by lunar_illuminator over June 2012"/>
+  <br/>
+  <em>Shackleton crater lit by the real Sun position through June 2012 (<code>lunar_sky_tracker</code> + <code>lunar_illuminator</code>)</em>
+</p>
+
+<p align="center">
   <img src="media/hero.gif" alt="Launching an Artemis mission with the artemis CLI"/>
   <br/>
   <em>One command — <code>artemis liftoff</code> — boots the mission-control dashboard, Gazebo, and the mission manager in a single tmux session</em>
@@ -52,6 +58,7 @@ The whole stack is driven by a single command-line tool, **`artemis`**: `artemis
 | [`artemis_assets`](artemis_assets/) | Pre-built Gazebo terrain models for the supported sites (and future props/robots) |
 | [`lunar_terrain_exporter`](lunar_terrain_exporter/) | CLI tool for generating Gazebo SDF terrain models from NASA PGDA-78 south-pole DEMs |
 | [`lunar_sky_tracker`](lunar_sky_tracker/) | Publishes the Sun's direction over the mission site, computed from NASA SPICE ephemeris data |
+| [`lunar_illuminator`](lunar_illuminator/) | Drives the simulator's sun light from the sky tracker's Sun direction (Gazebo implementation included) |
 
 ## Setup
 
@@ -117,7 +124,7 @@ artemis liftoff --site shackleton_rim
 | `mission-control` | A live terminal dashboard — mission clock, site overview with live Sun angles, and host telemetry, over a starfield |
 | `simulation` | The Gazebo world for the selected site (`lunar_world.launch.py`) |
 | `mission_manager` | Publishes latched site metadata on `/mission/site_metadata` |
-| `sky_tracker` | Publishes the Sun's direction over the site on `/lunar_sky_tracker/sun` |
+| `sky_tracker` | Publishes the Sun's direction over the site on `/lunar_sky_tracker/sun`, and, in a second pane, runs the illuminator that turns it into the Gazebo sun light |
 
 **Options**
 
