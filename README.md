@@ -37,6 +37,12 @@ The whole stack is driven by a single command-line tool, **`artemis`**: `artemis
 - Accurate solar illumination and permanently shadowed regions via ephemeris data
 - Procedural surface texturing for VO and SLAM testing
 
+<p align="center">
+  <img src="lunar_illuminator/media/shackleton_crater_timelapse.gif" alt="Shackleton crater lit by lunar_illuminator over June 2012"/>
+  <br/>
+  <em>Shackleton crater lit by the real Sun position through June 2012 (<code>lunar_sky_tracker</code> + <code>lunar_illuminator</code>)</em>
+</p>
+
 **Upcoming milestones**
 - Moonfall drone simulation
 - Lunar Terrain Vehicles (LTVs) and rovers

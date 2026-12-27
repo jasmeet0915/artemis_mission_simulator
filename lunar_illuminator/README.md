@@ -2,6 +2,12 @@
 
 A ROS 2 node that drives the simulator's sun light from the Sun direction published by [`lunar_sky_tracker`](../lunar_sky_tracker/).
 
+<p align="center">
+  <img src="media/shackleton_crater_timelapse.gif" alt="Shackleton crater lit by lunar_illuminator over June 2012"/>
+  <br/>
+  <em>Shackleton crater in Gazebo, lit through June 2012 by <code>lunar_illuminator</code></em>
+</p>
+
 ## Overview
 
 `lunar_illuminator` turns the sky tracker's Sun into the light that actually shades the terrain. It is split in two so that the ROS side does not depend on any simulator:
