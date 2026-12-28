@@ -3,9 +3,9 @@
 A ROS 2 node that drives the simulator's sun light from the Sun direction published by [`lunar_sky_tracker`](../lunar_sky_tracker/).
 
 <p align="center">
-  <img src="media/shackleton_crater_timelapse.gif" alt="Shackleton crater lit by lunar_illuminator over June 2012"/>
+  <img src="media/shackleton_crater_timelapse.gif" alt="Shackleton crater lit by lunar_illuminator over November 2011"/>
   <br/>
-  <em>Shackleton crater in Gazebo, lit through June 2012 by <code>lunar_illuminator</code></em>
+  <em>Shackleton crater in Gazebo, lit through November 2011 by <code>lunar_illuminator</code></em>
 </p>
 
 ## Overview

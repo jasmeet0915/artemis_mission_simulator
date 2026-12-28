@@ -19,9 +19,9 @@
 ---
 
 <p align="center">
-  <img src="lunar_illuminator/media/shackleton_crater_timelapse.gif" alt="Shackleton crater lit by lunar_illuminator over June 2012"/>
+  <img src="lunar_illuminator/media/shackleton_crater_timelapse.gif" alt="Shackleton crater lit by lunar_illuminator over November 2011"/>
   <br/>
-  <em>Shackleton crater lit by the real Sun position through June 2012 (<code>lunar_sky_tracker</code> + <code>lunar_illuminator</code>)</em>
+  <em>Shackleton crater lit by the real Sun position through November 2011 (<code>lunar_sky_tracker</code> + <code>lunar_illuminator</code>)</em>
 </p>
 
 <p align="center">
