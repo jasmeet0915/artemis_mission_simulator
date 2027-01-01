@@ -19,9 +19,9 @@
 ---
 
 <p align="center">
-  <img src="lunar_illuminator/media/shackleton_crater_timelapse.gif" alt="Shackleton crater lit by lunar_illuminator over November 2011"/>
+  <img src="lunar_illuminator/media/shackleton_lroc_vs_sim.gif" alt="Shackleton crater in November 2011: real LROC images next to the Gazebo simulation"/>
   <br/>
-  <em>Shackleton crater lit by the real Sun position through November 2011 (<code>lunar_sky_tracker</code> + <code>lunar_illuminator</code>)</em>
+  <em>Shackleton crater through November 2011: real LROC WAC images (left) and Gazebo lit by <code>lunar_sky_tracker</code> + <code>lunar_illuminator</code> at the same times (right). Sun <code>intensity</code> raised to 20 to match the LROC exposure. LROC images: NASA/GSFC/Arizona State University.</em>
 </p>
 
 <p align="center">
