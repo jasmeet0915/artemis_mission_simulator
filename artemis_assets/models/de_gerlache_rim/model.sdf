@@ -3,7 +3,6 @@
   <model name="de_gerlache_rim">
     <static>true</static>
     <link name="terrain_link">
-      <pose>0 0 0 0.008635 0.021295 -1.185547</pose>
       <collision name="terrain_collision">
         <geometry>
           <heightmap>

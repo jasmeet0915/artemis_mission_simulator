@@ -12,12 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <cmath>
 #include <string>
 
 #include "geometry_msgs/msg/vector3.hpp"
 #include "gtest/gtest.h"
 #include "lunar_illuminator/gazebo/gz_light.hpp"
 
+using lunar_illuminator::gazebo::enuToTerrainGrid;
 using lunar_illuminator::gazebo::lightConfigTopic;
 using lunar_illuminator::gazebo::orientSunLight;
 using lunar_illuminator::gazebo::gazeboWorldNameForSite;
@@ -66,6 +68,41 @@ TEST(GazeboWorldNameForSite, EmptySiteIdYieldsEmptyString)
 {
   // Callers must never build a topic against a half-formed world name.
   EXPECT_EQ(gazeboWorldNameForSite(""), "");
+}
+
+TEST(EnuToTerrainGrid, PrimeMeridianSiteIsUnchanged)
+{
+  const auto grid = enuToTerrainGrid(vec(0.1, 0.2, 0.9), 0.0);
+  EXPECT_DOUBLE_EQ(grid.x, 0.1);
+  EXPECT_DOUBLE_EQ(grid.y, 0.2);
+  EXPECT_DOUBLE_EQ(grid.z, 0.9);
+}
+
+// In the DEM grid a site at longitude lon sits at (sin lon, cos lon) from the
+// pole, so North (away from the pole) is that vector and East is 90 deg
+// clockwise from it.
+TEST(EnuToTerrainGrid, EastAndNorthFollowTheSiteLongitude)
+{
+  const auto north = enuToTerrainGrid(vec(0.0, 1.0, 0.0), 90.0);
+  EXPECT_NEAR(north.x, 1.0, 1e-12);
+  EXPECT_NEAR(north.y, 0.0, 1e-12);
+
+  const auto east = enuToTerrainGrid(vec(1.0, 0.0, 0.0), 90.0);
+  EXPECT_NEAR(east.x, 0.0, 1e-12);
+  EXPECT_NEAR(east.y, -1.0, 1e-12);
+
+  const auto north_west_site = enuToTerrainGrid(vec(0.0, 1.0, 0.0), -30.0);
+  EXPECT_NEAR(north_west_site.x, -0.5, 1e-12);
+  EXPECT_NEAR(north_west_site.y, std::sqrt(3.0) / 2.0, 1e-12);
+}
+
+// Any tilt would shift the Sun's elevation, which at the poles is only a
+// degree or two to begin with.
+TEST(EnuToTerrainGrid, KeepsTheSunElevation)
+{
+  const auto grid = enuToTerrainGrid(vec(0.6, 0.8, 0.02), -171.87);
+  EXPECT_DOUBLE_EQ(grid.z, 0.02);
+  EXPECT_NEAR(std::hypot(grid.x, grid.y), 1.0, 1e-12);
 }
 
 TEST(OrientSunLight, LightTravelsAwayFromTheSun)

@@ -145,9 +145,11 @@ void GazeboIlluminator::illuminationLoop()
     // Republished every pass even when unchanged: restores the light after a
     // dropped message or a Gazebo restart.
     const auto sim_sun = simSun();
-    if (sim_sun && sun_light_publisher_ &&
+    if (mission_site && sim_sun && sun_light_publisher_ &&
       !sun_light_publisher_.Publish(
-        orientSunLight(sun_light_template_, sim_sun->direction_enu)))
+        orientSunLight(
+          sun_light_template_,
+          enuToTerrainGrid(sim_sun->direction_enu, mission_site->origin_longitude))))
     {
       RCLCPP_WARN_THROTTLE(
         logger_, loop_warn_clock_, kWarnThrottleMs,

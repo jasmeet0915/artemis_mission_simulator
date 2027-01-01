@@ -66,11 +66,15 @@ The appearance defaults mirror `<light name="sun">` in the world SDFs, so the sc
 
 3. **Gazebo loop:** `GazeboIlluminator` runs its own thread at `update_rate_hz`. Each pass it:
    - advertises `/world/<site>_world/light_config` when the site has changed (retrying on the next pass if that fails);
-   - publishes the complete `gz.msgs.Light` with its direction set to the negated Sun vector (`gz.msgs.Light` wants the direction the light travels, from the Sun into the scene).
+   - publishes the complete `gz.msgs.Light` with its direction set to the Sun vector, turned from ENU into the terrain's axes and negated (`gz.msgs.Light` wants the direction the light travels, from the Sun into the scene).
 
    The full light is sent every time, because Gazebo replaces the light rather than merging the change. An unchanged light is republished on purpose: it restores the light after a dropped message or a Gazebo restart.
 
 `GazeboIlluminator` is given only the node's parameters and logging interfaces, so it cannot create ROS entities of its own.
+
+### Terrain axes
+
+Gazebo's heightmap visual ignores its pose rotation ([#29](https://github.com/jasmeet0915/artemis_mission_simulator/issues/29)), so the site terrain cannot be turned to line up with East/North. It stays in its DEM's polar stereographic grid axes, and `GazeboIlluminator` turns the Sun instead: a rotation about Up by the site longitude (`enuToTerrainGrid`). The sky tracker and `IlluminatorNode` stay in ENU and know nothing about this.
 
 ### Adding a simulator
 
@@ -85,7 +89,7 @@ lunar_illuminator/
 │   ├── simulator_illuminator.hpp    # SimulatorIlluminator: latest mission site and Sun
 │   └── gazebo/
 │       ├── gazebo_illuminator.hpp   # GazeboIlluminator: light parameters, illumination thread
-│       └── gz_light.hpp             # Gazebo conventions: world name, light topic, light direction
+│       └── gz_light.hpp             # Gazebo conventions: world name, light topic, terrain axes, light direction
 ├── src/
 │   ├── illuminator_node.cpp
 │   ├── simulator_illuminator.cpp
@@ -102,5 +106,5 @@ The `illuminator_node` library links nothing from any simulator; only `gz_illumi
 
 ## Known Limitations
 
-- **Terrain rotation is not compensated yet.** The site terrain is rotated in the world so local ENU lines up with Gazebo's axes, but Gazebo's heightmap renderer ignores that rotation. Until the light direction is counter-rotated (planned in `orientSunLight`), sunlit slopes and shadows on a rotated terrain fall on the wrong side.
+- **Gazebo world axes are not East/North.** They are the DEM grid axes, offset from ENU by the site longitude (see [Terrain axes](#terrain-axes)). Anything else that works in ENU inside Gazebo, such as a rover heading, needs the same offset.
 - **No terrain horizon masking.** The Sun direction is the ideal-horizon geometry from the sky tracker; distant terrain blocking a low Sun is not modelled.

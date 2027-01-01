@@ -39,17 +39,30 @@ std::string gazeboWorldNameForSite(const std::string & site_id);
  */
 std::string lightConfigTopic(const std::string & world_name);
 
+/// Rotates a local ENU direction into the axes the site terrain is drawn in.
+/**
+ * Workaround for Gazebo's heightmap visual ignoring its pose rotation: the
+ * terrain cannot be turned to face East/North, so it stays in its DEM's grid
+ * axes and the Sun is turned instead.
+ *
+ * The DEMs are south polar stereographic with longitude 0 along grid +Y, so
+ * the grid is ENU turned about Up by the site longitude.
+ */
+geometry_msgs::msg::Vector3 enuToTerrainGrid(
+  const geometry_msgs::msg::Vector3 & direction_enu,
+  double site_longitude_deg);
+
 /// Copy of the light template pointing away from the Sun.
 /**
  * gz.msgs.Light's direction is the way the light travels, from the Sun into
- * the scene, so it is the negated Sun direction. Nothing else in the template
- * changes: Gazebo replaces rather than merges the light component, so a
- * message carrying only a direction would zero the colours and intensity and
- * black the scene out.
+ * the scene, so it is the negated Sun direction (both in world axes). Nothing
+ * else in the template changes: Gazebo replaces rather than merges the light
+ * component, so a message carrying only a direction would zero the colours and
+ * intensity and black the scene out.
  */
 gz::msgs::Light orientSunLight(
   const gz::msgs::Light & light_template,
-  const geometry_msgs::msg::Vector3 & sun_direction_enu);
+  const geometry_msgs::msg::Vector3 & sun_direction);
 
 }  // namespace gazebo
 }  // namespace lunar_illuminator

@@ -169,6 +169,29 @@ TEST_F(GazeboIlluminatorTest, PublishesTheLightAwayFromTheSun)
   EXPECT_FLOAT_EQ(light->intensity(), 1.0f);
 }
 
+TEST_F(GazeboIlluminatorTest, TurnsTheSunIntoTheSiteTerrainAxes)
+{
+  auto node = makeNode({rclcpp::Parameter("update_rate_hz", 50.0)});
+  LightListener listener;
+  const auto illuminator = makeIlluminator(*node);
+
+  auto site = testSite();
+  site.origin_longitude = 90.0;
+  illuminator->setMissionSite(site);
+  artemis_mission_interfaces::msg::SkyObject sun;
+  sun.direction_enu.x = 0.1;
+  sun.direction_enu.y = 0.2;
+  sun.direction_enu.z = 0.9;
+  illuminator->updateSimSun(sun);
+
+  // At 90 deg East, East is grid -Y and North is grid +X.
+  const auto light = listener.waitForLight(3000ms);
+  ASSERT_TRUE(light.has_value());
+  EXPECT_NEAR(light->direction().x(), -0.2, 1e-12);
+  EXPECT_NEAR(light->direction().y(), 0.1, 1e-12);
+  EXPECT_NEAR(light->direction().z(), -0.9, 1e-12);
+}
+
 TEST_F(GazeboIlluminatorTest, NothingIsPublishedWithoutASun)
 {
   auto node = makeNode({rclcpp::Parameter("update_rate_hz", 50.0)});

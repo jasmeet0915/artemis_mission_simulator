@@ -129,24 +129,23 @@ The pipeline has three stages:
    - An **SDF model** with `<heightmap>` geometry sized to match the real-world dimensions
    - A **metadata YAML** recording coordinates, dimensions, elevation range, and data source
 
-### ENU Alignment
+### Terrain Axes
 
 We treat the **observer** as a static point at the center of the terrain, placed
-at the world origin. The DEMs are in polar stereographic projection, so we orient
-the terrain in the world so that the **world axes align with the local ENU
-(East-North-Up) axes at the observer** — that way our astronomy calculations (sun
-direction, illumination), which are done in the local ENU frame, map directly
-onto the world frame.
+at the world origin. The heightmap `<pos>` z is `-center_elevation` so the
+observer sits at world Z=0.
 
-The `terrain_link` gets a `<pose>` rotation (roll/pitch/yaw from
-`utils/frames.py`) to achieve this. It has two effects:
+The terrain is **not** rotated: the world axes are the DEM's own grid axes
+(south polar stereographic, longitude 0 along +Y). Gazebo rotates a heightmap's
+collision with its link but not its visual
+([#29](https://github.com/jasmeet0915/artemis_mission_simulator/issues/29)), so
+a `<pose>` rotation would pull the two apart.
 
-- **Heading:** aligns world +X to East and +Y to North at the observer.
-- **Tilt:** aligns world +Z with the radial Up at the observer.
-
-The heightmap `<pos>` z is `-center_elevation` so the observer sits at world Z=0,
-the point the rotation pivots about. See `sdf_model_writer.py` for the vertical
-math.
+- **Up:** DEM elevations are measured along the local vertical, so world +Z is
+  Up at the observer.
+- **East/North:** local ENU is offset from the world axes by the site longitude,
+  about Z. Consumers holding an ENU direction apply
+  `v_world = Rz(-longitude) * v_enu`; `lunar_illuminator` does this for the Sun.
 
 > **Interesting Note:** The local tangent plane on a spherical body is different at every point.
 This means, the local E-N-U axes would be oriented different w.r.t to each other on different points on the terrain.
