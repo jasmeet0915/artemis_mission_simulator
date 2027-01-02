@@ -12,22 +12,22 @@
 </p>
 
 <p align="center">
-  An open-source ROS 2 + Gazebo platform for simulating NASA's Artemis lunar missions —
+  An open-source ROS 2 + Gazebo platform for simulating NASA's Artemis lunar missions:
   terrain, illumination, robotics, and beyond.
 </p>
 
 ---
 
 <p align="center">
-  <img src="lunar_illuminator/media/shackleton_crater_timelapse.gif" alt="Shackleton crater lit by lunar_illuminator over November 2011"/>
+  <img src="lunar_illuminator/media/shackleton_lroc_vs_sim.gif" alt="Shackleton crater in November 2011: real LROC images next to the Gazebo simulation"/>
   <br/>
-  <em>Shackleton crater lit by the real Sun position through November 2011 (<code>lunar_sky_tracker</code> + <code>lunar_illuminator</code>)</em>
+  <em>Shackleton crater through November 2011: real LROC WAC images (left) and Gazebo lit by <code>lunar_sky_tracker</code> + <code>lunar_illuminator</code> at the same times (right). Sun <code>intensity</code> raised to 20 to match the LROC exposure. LROC images: NASA/GSFC/Arizona State University.</em>
 </p>
 
 <p align="center">
   <img src="media/hero.gif" alt="Launching an Artemis mission with the artemis CLI"/>
   <br/>
-  <em>One command — <code>artemis liftoff</code> — boots the mission-control dashboard, Gazebo, and the mission manager in a single tmux session</em>
+  <em>One command (<code>artemis liftoff</code>) boots the mission-control dashboard, Gazebo, and the mission manager in a single tmux session</em>
 </p>
 
 ---
@@ -38,7 +38,7 @@ Artemis Mission Simulator is a plug-and-play simulation playground for researche
 
 The whole stack is driven by a single command-line tool, **`artemis`**: `artemis liftoff` brings up a live terminal mission-control dashboard, the Gazebo simulation, and the mission manager together, each in its own pane of a dedicated tmux session.
 
-**Milestone 1 — Lunar Environment (in progress)**
+**Milestone 1: Lunar Environment (in progress)**
 - Real terrain from NASA PGDA-78 LRO elevation data for Artemis south-pole landing sites
 - Accurate solar illumination and permanently shadowed regions via ephemeris data
 - Procedural surface texturing for VO and SLAM testing
@@ -68,7 +68,7 @@ The whole stack is driven by a single command-line tool, **`artemis`**: `artemis
 - X11 display server (Linux) or XQuartz (macOS)
 - NVIDIA GPU + [nvidia-container-toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
 
-### Option A — Docker scripts
+### Option A: Docker scripts
 
 ```bash
 # Build the image
@@ -82,7 +82,7 @@ colcon build --symlink-install
 source install/setup.bash
 ```
 
-### Option B — VS Code Devcontainer
+### Option B: VS Code Devcontainer
 
 Requires the [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension.
 
@@ -95,7 +95,7 @@ colcon build --symlink-install
 source install/setup.bash
 ```
 
-> NVIDIA GPU passthrough is opt-in — uncomment the `--gpus=all` lines in [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json).
+> NVIDIA GPU passthrough is opt-in: uncomment the `--gpus=all` lines in [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json).
 
 Both flows map your host UID/GID into the container so mounted files are always owned by your host user. Build artifacts persist across restarts in named Docker volumes. To wipe them after an image rebuild:
 
@@ -103,7 +103,7 @@ Both flows map your host UID/GID into the container so mounted files are always 
 docker volume rm artemis-build artemis-install artemis-log
 ```
 
-## Mission Control — the `artemis` CLI
+## Mission Control: the `artemis` CLI
 
 Once the workspace is built and sourced, a single command launches a full mission:
 
@@ -114,14 +114,14 @@ artemis liftoff --site shackleton_rim
 <p align="center">
   <img src="media/launcher_home.png" alt="Artemis mission-control dashboard"/>
   <br/>
-  <em>The <code>mission-control</code> window — mission clock, site overview, and host telemetry over a starfield</em>
+  <em>The <code>mission-control</code> window: mission clock, site overview, and host telemetry over a starfield</em>
 </p>
 
 `artemis liftoff` creates a tmux session named `artemis` with one window per stack and **attaches you to it**:
 
 | Window | What it runs |
 |--------|--------------|
-| `mission-control` | A live terminal dashboard — mission clock, site overview with live Sun angles, and host telemetry, over a starfield |
+| `mission-control` | A live terminal dashboard: mission clock, site overview with live Sun angles, and host telemetry, over a starfield |
 | `simulation` | The Gazebo world for the selected site (`lunar_world.launch.py`) |
 | `mission_manager` | Publishes latched site metadata on `/mission/site_metadata` |
 | `sky_tracker` | Publishes the Sun's direction over the site on `/lunar_sky_tracker/sun`, and, in a second pane, runs the illuminator that turns it into the Gazebo sun light |
@@ -137,7 +137,7 @@ artemis liftoff --site shackleton_rim
 
 **Available sites:** `empty_lunar`, `shackleton_rim`, `de_gerlache_rim`, `peak_near_shackleton`, `connecting_ridge`
 
-**Shutting down** — from the attached session press `Ctrl-C` to shut the mission down cleanly. If you launched with `--detached`:
+**Shutting down:** from the attached session press `Ctrl-C` to shut the mission down cleanly. If you launched with `--detached`:
 
 ```bash
 tmux attach -t artemis        # re-attach
@@ -158,7 +158,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-Apache 2.0 — see [LICENSE](LICENSE).
+Apache 2.0, see [LICENSE](LICENSE).
 
 ---
 

@@ -55,7 +55,7 @@ Run `lunar_terrain_exporter site --help` to see the full catalog.
 
 ## Usage
 
-### Single site — full DEM tile
+### Single site: full DEM tile
 
 Export a terrain model using the entire DEM tile:
 
@@ -63,7 +63,7 @@ Export a terrain model using the entire DEM tile:
 lunar_terrain_exporter site connecting_ridge --output-dir ./models
 ```
 
-### Single site — custom ROI bounding-box crop
+### Single site: custom ROI bounding-box crop
 
 Crop a square region by specifying center coordinates and side length. ROIs are
 square by construction: a non-square DEM makes Gazebo pad the heightmap with
@@ -119,34 +119,33 @@ models/<site_name>/
 
 The pipeline has three stages:
 
-1. **Download** — The `FileDownloader` fetches the DEM GeoTIFF from NASA PGDA and caches it locally (in `.dem_cache/`). Subsequent runs skip the download.
+1. **Download:** The `FileDownloader` fetches the DEM GeoTIFF from NASA PGDA and caches it locally (in `.dem_cache/`). Subsequent runs skip the download.
 
-2. **DEM Processing** — The `DEMProcessor` reads the GeoTIFF using `rasterio`, handles the south-pole polar stereographic projection via `pyproj`, and extracts elevation data. If a bounding-box ROI is specified, the raster is windowed to that region. Raw pixel values are converted to elevation in meters using the dataset's scale/offset metadata.
+2. **DEM Processing:** The `DEMProcessor` reads the GeoTIFF using `rasterio`, handles the south-pole polar stereographic projection via `pyproj`, and extracts elevation data. If a bounding-box ROI is specified, the raster is windowed to that region. Raw pixel values are converted to elevation in meters using the dataset's scale/offset metadata.
 
-3. **Model Writing** — The `SDFModelWriter` takes the elevation array and generates:
+3. **Model Writing:** The `SDFModelWriter` takes the elevation array and generates:
    - A **heightmap GeoTIFF** preserving the original CRS and transform
    - A **normal map** (RGB PNG) derived from Sobel gradients of the normalized elevation data
    - An **SDF model** with `<heightmap>` geometry sized to match the real-world dimensions
    - A **metadata YAML** recording coordinates, dimensions, elevation range, and data source
 
-### ENU Alignment
+### Terrain Axes
 
 We treat the **observer** as a static point at the center of the terrain, placed
-at the world origin. The DEMs are in polar stereographic projection, so we orient
-the terrain in the world so that the **world axes align with the local ENU
-(East-North-Up) axes at the observer** — that way our astronomy calculations (sun
-direction, illumination), which are done in the local ENU frame, map directly
-onto the world frame.
+at the world origin. The heightmap `<pos>` z is `-center_elevation` so the
+observer sits at world Z=0.
 
-The `terrain_link` gets a `<pose>` rotation (roll/pitch/yaw from
-`utils/frames.py`) to achieve this. It has two effects:
+The terrain is **not** rotated: the world axes are the DEM's own grid axes
+(south polar stereographic, longitude 0 along +Y). Gazebo rotates a heightmap's
+collision with its link but not its visual
+([#29](https://github.com/jasmeet0915/artemis_mission_simulator/issues/29)), so
+a `<pose>` rotation would pull the two apart.
 
-- **Heading:** aligns world +X to East and +Y to North at the observer.
-- **Tilt:** aligns world +Z with the radial Up at the observer.
-
-The heightmap `<pos>` z is `-center_elevation` so the observer sits at world Z=0,
-the point the rotation pivots about. See `sdf_model_writer.py` for the vertical
-math.
+- **Up:** DEM elevations are measured along the local vertical, so world +Z is
+  Up at the observer.
+- **East/North:** local ENU is offset from the world axes by the site longitude,
+  about Z. Consumers holding an ENU direction apply
+  `v_world = Rz(-longitude) * v_enu`; `lunar_illuminator` does this for the Sun.
 
 > **Interesting Note:** The local tangent plane on a spherical body is different at every point.
 This means, the local E-N-U axes would be oriented different w.r.t to each other on different points on the terrain.
@@ -185,4 +184,4 @@ Terrain elevation data is sourced from:
 > *Planetary and Space Science*, 203, 105119.
 > [doi:10.1016/j.pss.2020.105119](https://doi.org/10.1016/j.pss.2020.105119)
 
-**DEM tiles:** [NASA PGDA Product 78](https://pgda.gsfc.nasa.gov/products/78) — 5 m/pixel improved south-pole DEMs derived from Lunar Orbiter Laser Altimeter (LOLA) data (Moon ME reference frame, polar stereographic projection).
+**DEM tiles:** [NASA PGDA Product 78](https://pgda.gsfc.nasa.gov/products/78), 5 m/pixel improved south-pole DEMs derived from Lunar Orbiter Laser Altimeter (LOLA) data (Moon ME reference frame, polar stereographic projection).

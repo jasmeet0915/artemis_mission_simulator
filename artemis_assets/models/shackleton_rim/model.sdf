@@ -3,7 +3,6 @@
   <model name="shackleton_rim">
     <static>true</static>
     <link name="terrain_link">
-      <pose>0 0 0 -0.004029 0.000576 -2.999697</pose>
       <collision name="terrain_collision">
         <geometry>
           <heightmap>

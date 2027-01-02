@@ -90,7 +90,7 @@ class TestSDFModelWriter:
             assert '3000' in sdf
             assert '2000' in sdf
 
-    def test_sdf_contains_pose_and_observer_offset(self):
+    def test_sdf_has_observer_offset_and_no_rotation(self):
         elev = _make_elevations()
         with tempfile.TemporaryDirectory() as tmpdir:
             writer = SDFModelWriter(Path(tmpdir))
@@ -107,13 +107,12 @@ class TestSDFModelWriter:
                 lat=-88.6,
                 lon=-67.9,
                 source='nasa_pgda_78',
-                roll=0.1,
-                pitch=0.2,
-                yaw=0.3,
                 center_elevation=50.0,
             )
             sdf = (Path(tmpdir) / 'rot_site' / 'model.sdf').read_text()
-            assert '<pose>0 0 0 0.100000 0.200000 0.300000</pose>' in sdf
+            # Gazebo rotates a heightmap's collision but not its visual, so
+            # any pose here would pull the two apart.
+            assert '<pose>' not in sdf
             assert '<pos>0 0 -50.0</pos>' in sdf
 
     def test_metadata_yaml_valid(self):
