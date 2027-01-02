@@ -55,7 +55,7 @@ Run `lunar_terrain_exporter site --help` to see the full catalog.
 
 ## Usage
 
-### Single site — full DEM tile
+### Single site: full DEM tile
 
 Export a terrain model using the entire DEM tile:
 
@@ -63,7 +63,7 @@ Export a terrain model using the entire DEM tile:
 lunar_terrain_exporter site connecting_ridge --output-dir ./models
 ```
 
-### Single site — custom ROI bounding-box crop
+### Single site: custom ROI bounding-box crop
 
 Crop a square region by specifying center coordinates and side length. ROIs are
 square by construction: a non-square DEM makes Gazebo pad the heightmap with
@@ -119,11 +119,11 @@ models/<site_name>/
 
 The pipeline has three stages:
 
-1. **Download** — The `FileDownloader` fetches the DEM GeoTIFF from NASA PGDA and caches it locally (in `.dem_cache/`). Subsequent runs skip the download.
+1. **Download:** The `FileDownloader` fetches the DEM GeoTIFF from NASA PGDA and caches it locally (in `.dem_cache/`). Subsequent runs skip the download.
 
-2. **DEM Processing** — The `DEMProcessor` reads the GeoTIFF using `rasterio`, handles the south-pole polar stereographic projection via `pyproj`, and extracts elevation data. If a bounding-box ROI is specified, the raster is windowed to that region. Raw pixel values are converted to elevation in meters using the dataset's scale/offset metadata.
+2. **DEM Processing:** The `DEMProcessor` reads the GeoTIFF using `rasterio`, handles the south-pole polar stereographic projection via `pyproj`, and extracts elevation data. If a bounding-box ROI is specified, the raster is windowed to that region. Raw pixel values are converted to elevation in meters using the dataset's scale/offset metadata.
 
-3. **Model Writing** — The `SDFModelWriter` takes the elevation array and generates:
+3. **Model Writing:** The `SDFModelWriter` takes the elevation array and generates:
    - A **heightmap GeoTIFF** preserving the original CRS and transform
    - A **normal map** (RGB PNG) derived from Sobel gradients of the normalized elevation data
    - An **SDF model** with `<heightmap>` geometry sized to match the real-world dimensions
@@ -184,4 +184,4 @@ Terrain elevation data is sourced from:
 > *Planetary and Space Science*, 203, 105119.
 > [doi:10.1016/j.pss.2020.105119](https://doi.org/10.1016/j.pss.2020.105119)
 
-**DEM tiles:** [NASA PGDA Product 78](https://pgda.gsfc.nasa.gov/products/78) — 5 m/pixel improved south-pole DEMs derived from Lunar Orbiter Laser Altimeter (LOLA) data (Moon ME reference frame, polar stereographic projection).
+**DEM tiles:** [NASA PGDA Product 78](https://pgda.gsfc.nasa.gov/products/78), 5 m/pixel improved south-pole DEMs derived from Lunar Orbiter Laser Altimeter (LOLA) data (Moon ME reference frame, polar stereographic projection).

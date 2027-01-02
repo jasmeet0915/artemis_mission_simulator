@@ -4,7 +4,7 @@ A ROS 2 node that publishes where the Sun sits over a mission site's horizon, co
 
 ## Overview
 
-`lunar_sky_tracker` waits for the mission manager's latched site metadata, then publishes the Sun's direction over that site at a fixed rate. Each message carries both a unit direction vector in the observer's local ENU frame — the form geometry consumers want directly — and the same direction as azimuth/elevation for human readability.
+`lunar_sky_tracker` waits for the mission manager's latched site metadata, then publishes the Sun's direction over that site at a fixed rate. Each message carries both a unit direction vector in the observer's local ENU frame (the form geometry consumers want directly) and the same direction as azimuth/elevation for human readability.
 
 The angles come from SPICE, not from an approximation: real lunar orientation (`MOON_ME`), real DE440 ephemerides, and apparent (light-time and stellar-aberration corrected) positions by default.
 
@@ -26,8 +26,8 @@ ros2 topic echo /lunar_sky_tracker/sun
 
 | Topic | Type | Direction |
 |-------|------|-----------|
-| `/mission/site_metadata` | `artemis_mission_interfaces/SiteMetadata` | Subscribed (latched) — supplies the observer's lat/lon |
-| `/lunar_sky_tracker/sun` | `artemis_mission_interfaces/SkyObject` | Published — ENU direction plus az/el |
+| `/mission/site_metadata` | `artemis_mission_interfaces/SiteMetadata` | Subscribed (latched): supplies the observer's lat/lon |
+| `/lunar_sky_tracker/sun` | `artemis_mission_interfaces/SkyObject` | Published: ENU direction plus az/el |
 
 ### Parameters
 
@@ -55,17 +55,17 @@ The node furnishes a pinned kernel set at startup and fails fast if any of it is
 
 Each timer tick runs the same pathway in `spice/celestial_ephemeris.py`:
 
-1. **Epoch** — the clock timestamp (simulation time under `use_sim_time`) becomes a SPICE ET via `str2et`.
+1. **Epoch:** the clock timestamp (simulation time under `use_sim_time`) becomes a SPICE ET via `str2et`.
 
-2. **Body position** — `spkpos` gives the Sun relative to the Moon's centre in the body-fixed `MOON_ME` frame, aberration-corrected to the apparent position (`LT+S`).
+2. **Body position:** `spkpos` gives the Sun relative to the Moon's centre in the body-fixed `MOON_ME` frame, aberration-corrected to the apparent position (`LT+S`).
 
-3. **Observer** — `srfrec` turns the site's lat/lon into a `MOON_ME` surface point. Subtracting it from the body position gives the vector the observer actually sees.
+3. **Observer:** `srfrec` turns the site's lat/lon into a `MOON_ME` surface point. Subtracting it from the body position gives the vector the observer actually sees.
 
-4. **Local frame** — `surfnm` gives the surface normal (local Up) and `twovec` builds the ENU triad from it, with the polar axis projected in as North. The vector is rotated into that frame and normalized.
+4. **Local frame:** `surfnm` gives the surface normal (local Up) and `twovec` builds the ENU triad from it, with the polar axis projected in as North. The vector is rotated into that frame and normalized.
 
-5. **Angles** — `recazl` extracts azimuth and elevation, with the input rearranged so azimuth is north-referenced and increases clockwise (0 = N, 90 = E).
+5. **Angles:** `recazl` extracts azimuth and elevation, with the input rearranged so azimuth is north-referenced and increases clockwise (0 = N, 90 = E).
 
-The poles themselves are rejected. The polar axis has no horizontal component there, so North — and therefore azimuth — would be fixed solely by the longitude passed in, which makes the returned angle a labelling choice rather than a measurement.
+The poles themselves are rejected. The polar axis has no horizontal component there, so North (and therefore azimuth) would be fixed solely by the longitude passed in, which makes the returned angle a labelling choice rather than a measurement.
 
 ### Package Structure
 
@@ -73,7 +73,7 @@ The poles themselves are rejected. The polar axis has no horizontal component th
 lunar_sky_tracker/
 ├── bin/sky_tracker_node                # ros2 run entry point
 ├── lunar_sky_tracker/
-│   ├── __init__.py                     # main() — spins the node
+│   ├── __init__.py                     # main(): spins the node
 │   ├── lunar_sky_tracker.py            # LunarSkyTracker node: params, timer, publisher
 │   └── spice/
 │       ├── celestial_ephemeris.py      # The SPICE pathway: ET, ENU rotation, az/el
